@@ -20,6 +20,7 @@ signal closed
 const GnEnvironment := preload("res://addons/genesis/core/gn_environment.gd")
 const GnPaths := preload("res://addons/genesis/core/gn_paths.gd")
 const GnModelImport := preload("res://addons/genesis/core/gn_model_import.gd")
+const GnLiveLink := preload("res://addons/genesis/core/gn_live_link.gd")
 const SettingsService := preload("res://app/core/settings_service.gd")
 const SceneService := preload("res://app/runtime/scene_service.gd")
 
@@ -341,11 +342,15 @@ static func find_missing(root: Node) -> Array[String]:
 		if n != root and n.owner != root:
 			continue
 		var values: Array = []
+		# Where a building was exported from feeds only its live updates: the
+		# scene uses the copy in the project, so a source that is gone is no loss.
+		# (A note is listed twice: as a note, and as a "metadata/" property.)
 		for p in n.get_property_list():
-			if int(p.type) == TYPE_STRING and p.usage & PROPERTY_USAGE_STORAGE:
+			if int(p.type) == TYPE_STRING and p.usage & PROPERTY_USAGE_STORAGE and str(p.name) != "metadata/" + str(GnLiveLink.SOURCE):
 				values.append(n.get(p.name))
 		for k in n.get_meta_list():
-			values.append_array(_strings_in(n.get_meta(k)))
+			if k != GnLiveLink.SOURCE:
+				values.append_array(_strings_in(n.get_meta(k)))
 		for s in values:
 			if looks_like_file.call(s) and not seen.has(s) and not FileAccess.file_exists(s):
 				seen[s] = true

@@ -32,6 +32,7 @@ const GnScene := preload("res://addons/genesis/core/gn_scene.gd")
 const GnAssets := preload("res://addons/genesis/core/gn_assets.gd")
 const GnPlacement := preload("res://addons/genesis/core/gn_placement.gd")
 const GnImport := preload("res://addons/genesis/core/gn_import.gd")
+const GnLiveLink := preload("res://addons/genesis/core/gn_live_link.gd")
 const GnMaterials := preload("res://addons/genesis/core/gn_materials.gd")
 const GnEnvironment := preload("res://addons/genesis/core/gn_environment.gd")
 const GnCameras := preload("res://addons/genesis/core/gn_cameras.gd")
@@ -172,6 +173,10 @@ static func _interiors(main: Node, out_dir: String) -> int:
 			continue
 		var model: Node3D = root.get_child(root.get_child_count() - 1)
 		model.name = str(room.title)
+		# The room came from a download folder on the machine that made the demo:
+		# no link back to it (it is not there where the demo is opened).
+		for k in [GnLiveLink.SOURCE, GnLiveLink.SOURCE_TIME, GnLiveLink.SOURCE_HASH]:
+			model.remove_meta(k)
 		# A room has no lawn round it.
 		var ground := GnScene.find_role("ground") as Node3D
 		if ground:

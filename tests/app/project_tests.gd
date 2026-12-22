@@ -487,8 +487,11 @@ func _moving_and_relinking() -> void:
 	# A file goes missing; relinking finds it by name elsewhere.
 	DirAccess.make_dir_recursive_absolute(tmp + "/elsewhere/deep")
 	DirAccess.rename_absolute(moved + "/data/plans/floor.png", tmp + "/elsewhere/deep/floor.png")
+	# Where a building was exported from (its live link) may be gone: the scene uses its copy.
+	scenes.root.get_node("Marker").set_meta(&"gn_source", "/nowhere/exported/house.glb")
 	projects.missing = ProjectService.find_missing(scenes.root)
-	check(projects.missing == [moved + "/data/plans/floor.png"], "relink: a missing file is noticed")
+	check(projects.missing == [moved + "/data/plans/floor.png"], "relink: a missing file is noticed (and a missing live-link source is not)")
+	scenes.root.get_node("Marker").remove_meta(&"gn_source")
 	check(projects.relink(tmp + "/elsewhere") == 1 and projects.missing.is_empty(), "relink: it is found by name in a folder the user chooses")
 	check((scenes.root.get_node("Marker").get_meta("gn_photo") as Dictionary).photo == tmp + "/elsewhere/deep/floor.png" and scenes.dirty, "relink: the scene points at it now, and needs saving")
 	scenes.save()
