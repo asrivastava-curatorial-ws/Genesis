@@ -49,7 +49,7 @@ jobs:
       - name: Everything that comes with it
         shell: pwsh
         run: |
-          & "$env:LOCALAPPDATA\Programs\Oriel\Oriel.console.exe" --headless -- --check check.txt 2>&1 | Tee-Object check_log.txt | Out-Null
+          & "$env:LOCALAPPDATA\Programs\Oriel\Oriel.console.exe" --headless -- --check "$PWD\check.txt" 2>&1 | Tee-Object check_log.txt | Out-Null
           Get-Content check.txt
           if (-not (Select-String -Quiet 'ORIEL_CHECK RESULT PASS' check_log.txt)) { throw "Something that comes with it does not work" }
       - name: Uninstall it
