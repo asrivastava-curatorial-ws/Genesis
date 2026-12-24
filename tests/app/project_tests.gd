@@ -31,6 +31,8 @@ const HdrFile := preload("res://app/hdr_file.gd")
 const PdfFile := preload("res://app/pdf_file.gd")
 const Picker := preload("res://app/runtime/picker.gd")
 const EditOps := preload("res://app/runtime/edit_ops.gd")
+const GnTools := preload("res://addons/genesis/core/gn_tools.gd")
+const GnDxf := preload("res://addons/genesis/cad/gn_dxf.gd")
 const GnCadImport := preload("res://addons/genesis/cad/gn_cad_import.gd")
 const GnPdf := preload("res://addons/genesis/cad/gn_pdf.gd")
 
@@ -269,15 +271,24 @@ func _pdf_plans() -> void:
 	check(read.layers.size() >= 2 and read.segment_count() >= 60, "pdf: the heavy and light pens become layers (%d layers, %d lines)" % [read.layers.size(), read.segment_count()])
 	var d := GnCadImport.add_drawing(pdf, 1, 100.0)
 	check(not d.has("error") and d.node != null and FileAccess.file_exists(tmp + "/Plans/data/cad/plan_1to100.pdf"), "pdf: a CAD PDF comes into the scene, its file into the project %s" % d.get("error", ""))
-	# As a floor plan picture, drawn by Poppler (or MuPDF) at the sheet's scale.
-	if GnCadImport.find_tool(["pdftoppm", "mutool"]) == "":
-		print("PROJECT_TEST note: neither Poppler nor MuPDF is installed, so PDF floor plans are not checked")
+	# As a floor plan picture, drawn by PDFium (or Poppler, or MuPDF) at the sheet's scale.
+	if GnCadImport.pdf_reader() == "":
+		print("PROJECT_TEST note: nothing here draws PDF pages, so PDF floor plans are not checked")
 	else:
 		var r := GnCadImport.add_plan(pdf, 30.0, 100.0, 1)
 		var u = r.get("node")
 		var img := Image.load_from_file(ProjectSettings.globalize_path(u.image)) if u else null
 		var ground := float(u.metres_per_pixel) * img.get_width() if img else -1.0
 		check(not r.has("error") and absf(ground - 21.0) < 0.1, "pdf: as a floor plan picture, the A4 sheet is 21 m wide on the ground at 1:100 (%.2f m) %s" % [ground, r.get("error", "")])
+		check(GnCadImport.pdf_page(pdf, tmp + "/none.png", 9, 72) != "" and not FileAccess.file_exists(tmp + "/none.png"), "pdf: a page that is not there is refused, in words")
+	# A DWG: a room of 6 × 4 m drawn in millimetres, with a round column.
+	if GnCadImport.dwg_reader() == "":
+		print("PROJECT_TEST note: nothing here reads DWG (tools/build_tools.sh fetches LibreDWG), so it is not checked")
+	else:
+		var w := GnCadImport.add_drawing(ProjectSettings.globalize_path("res://tests/app/fixtures/room.dwg"))
+		var dxf := GnDxf.read(ProjectSettings.globalize_path(w.node.source)) if w.has("node") else null
+		check(dxf != null and dxf.error == "" and dxf.layers.has("WALLS") and dxf.layers.has("COLUMNS") and dxf.units == 4 and absf((dxf.hi_x - dxf.lo_x) - 6000.0) < 1.0,
+			"dwg: a DWG comes in with its layers, at its size %s" % w.get("error", ""))
 	projects.close()
 
 
@@ -406,7 +417,7 @@ func _paths_and_format() -> void:
 			"programs: names with quotes, $, backquotes and backslashes reach a program as written (%s)" % "".join(heard))
 	check(GnHost.log_panel() == "Console", "host: messages point to the Console panel, not the editor's Output panel")
 	check(GnHost.properties_panel() == "Properties panel", "host: settings are in the Properties panel, not the editor's Inspector")
-	check(GnUpscale.exe().begins_with(ProjectSettings.globalize_path("user://tools/realesrgan")), "paths: and the upscaler looks for itself there")
+	check(GnTools.folder("realesrgan") != "" and GnUpscale.exe().begins_with(GnTools.folder("realesrgan")) or GnUpscale.exe().begins_with(ProjectSettings.globalize_path("user://tools/realesrgan")), "paths: and the upscaler is the one that came along, or looks for itself there")
 	for sub in ProjectService.FOLDERS:
 		check(DirAccess.dir_exists_absolute(dir.path_join(sub)), "format: %s/ exists" % sub)
 	var m := ProjectService.manifest_of(dir)

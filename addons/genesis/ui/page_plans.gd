@@ -64,7 +64,7 @@ func _init() -> void:
 	_plan_report = GnUi.note(plan, "")
 
 	var cad := GnUi.section(self, "CAD drawing (DXF or DWG)", "DXF, DWG, or a PDF plotted from CAD, with its layers", true)
-	GnUi.button(cad, "Bring in a CAD drawing…", _pick_cad, "file_plus").tooltip_text = "DXF; DWG with the free ODA File Converter; or a PDF plotted from CAD"
+	GnUi.button(cad, "Bring in a CAD drawing…", _pick_cad, "file_plus").tooltip_text = "DXF, DWG, or a PDF plotted from CAD"
 	GnUi.note(cad, "A PDF plotted from CAD comes in as its real lines, at the PDF scale above; each pen is a layer (the heaviest is usually the walls).")
 	_tools = GnUi.note(cad, "")
 	_cad_report = GnUi.note(cad, "")
@@ -82,10 +82,12 @@ func refresh() -> void:
 	var drawing := _selected(Drawing)
 	_scale_button.disabled = plan == null
 	_plan_report.text = plan.report_text() if plan else "Select a plan to set its scale."
-	var oda := GnCadImport.find_oda() != ""
-	var pdf := GnCadImport.find_tool(["pdftoppm", "mutool"]) != ""
-	_tools.text = "DWG: %s. PDF: %s." % ["ODA File Converter found" if oda else "needs the free ODA File Converter",
-		"ready" if pdf else "needs Poppler or MuPDF (or bring the page in as a PNG)"]
+	var lacking := PackedStringArray()
+	if GnCadImport.dwg_reader() == "":
+		lacking.append("DWG files need the free ODA File Converter.")
+	if GnCadImport.pdf_reader() == "":
+		lacking.append("PDFs need Poppler or MuPDF (or bring the page in as a PNG).")
+	_tools.text = " ".join(lacking)
 	_cad_report.text = drawing.report_text() if drawing else "Select a drawing to see its layers."
 	_units.get_parent().visible = drawing != null
 	_wall_height.get_parent().visible = drawing != null

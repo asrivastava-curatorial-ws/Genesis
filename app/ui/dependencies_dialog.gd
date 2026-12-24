@@ -1,7 +1,7 @@
 extends AcceptDialog
 
-# Tools > Dependencies: which free outside programs are here, and how to get
-# the ones that are not. Blender's place can be set by hand.
+# Tools > What Oriel Uses: the free programs that come with it, whether each
+# works, and the two more it can use. Blender's place can be set by hand.
 
 const P := preload("res://addons/genesis/ui/gn_palette.gd")
 const App := preload("res://app/core/app.gd")
@@ -15,14 +15,14 @@ var _blender: GnPathField
 
 
 func _init() -> void:
-	title = "Other programs"
+	title = "What Oriel uses"
 	ok_button_text = "Close"
 	min_size = Vector2i(820, 460)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
 	add_child(col)
 	var intro := Label.new()
-	intro.text = "Oriel works without these. Each one adds one thing; none of them needs administrator rights."
+	intro.text = "All of these come with Oriel; there is nothing else to install. One that is missing takes only its own feature with it."
 	intro.theme_type_variation = &"NoteLabel"
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	# Wrapping labels are measured at their minimum width (see below).
@@ -77,8 +77,8 @@ func refresh() -> void:
 		line.add_theme_constant_override("separation", 12)
 		card.add_child(line)
 		var mark := TextureRect.new()
-		mark.texture = GnIcons.get_icon("success" if r.found else "warning", 18)
-		mark.modulate = P.GOOD if r.found else P.WARN
+		mark.texture = GnIcons.get_icon("success" if r.found else ("info" if r.choice else "warning"), 18)
+		mark.modulate = P.GOOD if r.found else (P.DIM if r.choice else P.WARN)
 		mark.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 		mark.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		mark.custom_minimum_size = Vector2(18, 20)
@@ -95,8 +95,8 @@ func refresh() -> void:
 		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		head.add_child(name)
 		var state := Label.new()
-		state.text = ("Found  %s" % Dependencies.short_version(r.version)).strip_edges() if r.found else "Not found"
-		state.theme_type_variation = &"SuccessLabel" if r.found else &"WarningLabel"
+		state.text = ("%s  %s" % ["Inside" if r.inside else "Found", Dependencies.short_version(r.version)]).strip_edges() if r.found else ("If you like" if r.choice else "Not found")
+		state.theme_type_variation = &"SuccessLabel" if r.found else (&"MutedLabel" if r.choice else &"WarningLabel")
 		state.tooltip_text = r.path
 		head.add_child(state)
 		var what := Label.new()

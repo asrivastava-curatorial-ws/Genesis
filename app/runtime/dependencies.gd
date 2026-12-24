@@ -1,8 +1,8 @@
 extends RefCounted
 
-# The free outside programs Genesis can use, whether each is here, which
-# version, and how to get it. Everything works without them except the one
-# thing each is for. Nothing here needs administrator rights.
+# The free programs Oriel uses for what it does not do itself, whether each is
+# here, and which version. They come with it, in engine/ and tools/ beside the
+# program; one that is missing takes only its own feature with it.
 
 const GnFfmpeg := preload("res://addons/genesis/core/gn_ffmpeg.gd")
 const GnModelImport := preload("res://addons/genesis/core/gn_model_import.gd")
@@ -10,36 +10,45 @@ const GnUpscale := preload("res://addons/genesis/core/gn_upscale.gd")
 const GnCadImport := preload("res://addons/genesis/cad/gn_cad_import.gd")
 const GnBlender := preload("res://addons/genesis/core/gn_blender.gd")
 const GnPaths := preload("res://addons/genesis/core/gn_paths.gd")
+const GnTools := preload("res://addons/genesis/core/gn_tools.gd")
 
 
-## One row per tool: name, what it is for, where it was found ("" if not),
-## its version text, and how to get it.
+## One row per program: name, what it is for, where it was found ("" if not),
+## its version text, how to get it, whether it came with Oriel, and whether it
+## is only a choice (nothing is lost without it).
 static func check() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	var eng: Dictionary = GnBlender.engine()
+	out.append(_row("Eevee and Cycles", "Photoreal pictures and films, .blend files, and IFC, USD, Collada, Alembic, STL and PLY models", str(eng.path),
+		str(eng.label), "They come with Oriel, in engine/ beside it: install it again."))
 	var ff := GnFfmpeg.find()
 	out.append(_row("FFmpeg", "Films (MP4) and live video on screens", ff, _version(ff, ["-version"]),
-		"Linux: sudo apt install ffmpeg   Windows: winget install Gyan.FFmpeg (or ffmpeg.org)"))
-	var eng: Dictionary = GnBlender.engine()
-	out.append(_row("Eevee and Cycles", "Photoreal rendering (Render and Movie pages) and .blend files", str(eng.path),
-		str(eng.label), "They come with the program (engine/ beside it). To use another Blender 4 or newer, set render_engine_path in settings.json."))
-	var bl := GnModelImport.find_blender()
-	out.append(_row("Blender (optional)", "Your own Blender for .blend files, instead of the built-in engine", bl, _version(bl, ["--version"]),
-		"Not needed: the built-in engine reads .blend files. blender.org/download if you want your own."))
+		"It comes with Oriel, in tools/ beside it. Your own: sudo apt install ffmpeg, or winget install Gyan.FFmpeg."))
 	var esr := GnUpscale.exe() if GnUpscale.installed() else ""
-	out.append(_row("Real-ESRGAN", "AI upscaling of renders (runs on this computer, offline once installed)", esr,
+	out.append(_row("Real-ESRGAN", "Making a finished picture two or four times larger, on this computer", esr,
 		"realesrgan-ncnn-vulkan %s, model %s" % [GnUpscale.VERSION, GnUpscale.MODEL] if esr != "" else "",
-		"Render > AI upscale downloads it the first time (about %d MB), checked against its fingerprint" % GnUpscale.download_mb()))
-	var pp := GnCadImport.find_tool(["pdftoppm"])
-	out.append(_row("Poppler (pdftoppm)", "PDF pages as floor plans", pp, _version(pp, ["-v"]),
-		"Linux: sudo apt install poppler-utils   Windows: github.com/oschwartz10612/poppler-windows"))
+		"The first enlargement fetches it (about %d MB) and checks its fingerprint." % GnUpscale.download_mb()))
+	var pdf := GnCadImport.pdf_reader()
+	out.append(_row("PDF pages", "Floor plans that come as PDFs", GnBlender.at_hand() if pdf == "engine" else pdf,
+		"PDFium" if pdf == "engine" else _version(pdf, ["-v"]), "It comes with the render engines. Your own: sudo apt install poppler-utils."))
 	var oda := GnCadImport.find_oda()
-	out.append(_row("ODA File Converter", "DWG drawings (converted to DXF)", oda, "",
-		"opendesign.com/guestfiles/oda_file_converter (free; its own licence)"))
+	var libre := GnCadImport.libredwg()
+	out.append(_row("DWG drawings", "CAD drawings as DWG (DXF needs nothing)", oda if oda != "" else libre,
+		"ODA File Converter" if oda != "" else ("LibreDWG" + _version(libre, ["--version"]).trim_prefix("dwg2dxf")) if libre != "" else "",
+		"LibreDWG comes with Oriel, in tools/ beside it."))
+	if oda == "":
+		out.append(_row("ODA File Converter", "Reads more of the newest DWG files than LibreDWG does", "", "",
+			"Free to download, not open source: opendesign.com/guestfiles/oda_file_converter", true))
+	var bl := GnModelImport.find_blender()
+	out.append(_row("Blender", "Your own Blender for .blend files, instead of the engine inside Oriel", bl, _version(bl, ["--version"]),
+		"Not needed. blender.org/download if you want one.", true))
 	return out
 
 
-static func _row(name: String, purpose: String, path: String, version: String, how: String) -> Dictionary:
-	return {"name": name, "purpose": purpose, "path": path, "found": path != "", "version": version, "how": how}
+static func _row(name: String, purpose: String, path: String, version: String, how: String, choice := false) -> Dictionary:
+	var beside := OS.get_executable_path().get_base_dir()
+	return {"name": name, "purpose": purpose, "path": path, "found": path != "", "version": version, "how": how, "choice": choice,
+		"inside": path != "" and (path.begins_with(beside + "/") or GnTools.is_own(path))}
 
 
 ## The first line a program prints about its version, or "".
@@ -65,5 +74,6 @@ static func short_version(line: String) -> String:
 static func report() -> String:
 	var lines := PackedStringArray()
 	for r in check():
-		lines.append("%-20s %s  %s" % [r.name, "found" if r.found else "missing", r.version if r.version != "" else r.path])
+		lines.append("%-20s %s  %s" % [r.name, ("comes with it" if r.inside else "found") if r.found else ("not here (a choice)" if r.choice else "missing"),
+			r.version if r.version != "" else r.path])
 	return "\n".join(lines)

@@ -12,6 +12,7 @@ extends RefCounted
 #        DWG is AutoCAD's closed format; nothing else reads it reliably.
 
 const GnScene := preload("res://addons/genesis/core/gn_scene.gd")
+const GnTools := preload("res://addons/genesis/core/gn_tools.gd")
 const GnPlacement := preload("res://addons/genesis/core/gn_placement.gd")
 const Underlay := preload("res://addons/genesis/cad/gn_underlay.gd")
 const Drawing := preload("res://addons/genesis/cad/gn_drawing.gd")
@@ -32,6 +33,7 @@ const SCALES := {"1:50": 50.0, "1:100": 100.0, "1:200": 200.0, "1:500": 500.0,
 const PDF_DPI := 200
 const ODA_URL := "https://www.opendesign.com/guestfiles/oda_file_converter"
 const POPPLER_URL := "https://poppler.freedesktop.org"
+const PDF_SCRIPT := "res://addons/genesis/blender/oriel_pdf.py"
 
 
 ## Adds a floor plan. For a PDF, `ratio` is the drawing's scale (100 for
@@ -133,11 +135,25 @@ static func add_drawing(path: String, page := 1, ratio := 100.0) -> Dictionary:
 	return {"node": d}
 
 
+## What draws a PDF page here: "engine" (PDFium, which comes with Oriel's
+## render engines), the path of Poppler's pdftoppm or MuPDF's mutool, or "".
+static func pdf_reader() -> String:
+	var GnBlender = load("res://addons/genesis/core/gn_blender.gd")
+	if GnBlender.at_hand() != "":
+		return "engine"
+	return find_tool(["pdftoppm", "mutool"])
+
+
 ## Draws one page of a PDF to a PNG. Returns "" or what went wrong.
 static func pdf_page(pdf: String, png: String, page: int, dpi: int) -> String:
+	var why := ""
+	if pdf_reader() == "engine":
+		why = _pdf_page_by_engine(pdf, png, page, dpi)
+		if why == "":
+			return ""
 	var tool := find_tool(["pdftoppm", "mutool"])
 	if tool == "":
-		return "Reading a PDF needs Poppler (pdftoppm) or MuPDF (mutool), both free: %s. Or save the page as a PNG and bring that in." % POPPLER_URL
+		return why if why != "" else "This PDF could not be read here. Save the page as a PNG and bring that in, or install Poppler: %s." % POPPLER_URL
 	var out: Array = []
 	var code := -1
 	if tool.get_file().get_basename().to_lower() == "pdftoppm":
@@ -151,11 +167,65 @@ static func pdf_page(pdf: String, png: String, page: int, dpi: int) -> String:
 	return ""
 
 
-## Converts a DWG to DXF with the ODA File Converter. Returns "" or what went wrong.
-static func dwg_to_dxf(dwg: String, dxf: String) -> String:
+# With PDFium, through the engines' own Python (addons/genesis/blender/oriel_pdf.py).
+static func _pdf_page_by_engine(pdf: String, png: String, page: int, dpi: int) -> String:
+	var GnBlender = load("res://addons/genesis/core/gn_blender.gd")
+	var python: String = GnBlender.at_hand()
+	if not python.get_file().to_lower().begins_with("python"):
+		return "This engine cannot read PDFs."
+	var script := GnPaths.cache_dir("pdf").path_join("oriel_pdf_%d.py" % Time.get_ticks_usec())
+	var f := FileAccess.open(script, FileAccess.WRITE)
+	if f == null:
+		return "Could not write to %s." % script.get_base_dir()
+	f.store_string(FileAccess.get_file_as_string(PDF_SCRIPT))
+	f.close()
+	if FileAccess.file_exists(png):
+		DirAccess.remove_absolute(png)
+	var said: Array = []
+	GnPaths.run(python, ["-I", script, pdf, png, str(page), str(dpi)], said, true)
+	DirAccess.remove_absolute(script)
+	if FileAccess.file_exists(png):
+		return ""
+	var words := "\n".join(said).strip_edges()
+	return "Page %d of %s could not be drawn: %s" % [page, pdf.get_file(), words.right(300) if words != "" else "nothing came of it"]
+
+
+## What reads a DWG here: the ODA File Converter when it is installed (it reads
+## the newest files best), else LibreDWG's dwg2dxf, which comes with Oriel; "" for neither.
+static func dwg_reader() -> String:
 	var oda := find_oda()
-	if oda == "":
-		return "DWG needs the free ODA File Converter (%s). Install it, or save the drawing as DXF from your CAD program." % ODA_URL
+	return oda if oda != "" else libredwg()
+
+
+static func libredwg() -> String:
+	var own := GnTools.program("libredwg/dwg2dxf")
+	return own if own != "" else find_tool(["dwg2dxf"])
+
+
+## Converts a DWG to DXF. Returns "" or what went wrong.
+static func dwg_to_dxf(dwg: String, dxf: String) -> String:
+	var why := ""
+	if find_oda() != "":
+		why = _dwg_by_oda(dwg, dxf)
+		if why == "":
+			return ""
+	var libre := libredwg()
+	if libre == "":
+		return why if why != "" else "DWG needs the free ODA File Converter (%s). Install it, or save the drawing as DXF from your CAD program." % ODA_URL
+	if FileAccess.file_exists(dxf):
+		DirAccess.remove_absolute(dxf)
+	var said: Array = []
+	var code := GnPaths.run(libre, ["-y", "-v0", "-o", dxf, dwg], said, true)
+	# (Its exit code also tells of small things it passed over: what counts is a drawing that can be read.)
+	if FileAccess.file_exists(dxf) and FileAccess.get_size(dxf) > 0 and str(GnDxf.read(dxf).error) == "":
+		return ""
+	if FileAccess.file_exists(dxf):
+		DirAccess.remove_absolute(dxf)
+	return "%s could not be read (LibreDWG, exit %d). Save it as DXF from your CAD program, or install the free ODA File Converter (%s), which reads more of the newest files." % [dwg.get_file(), code, ODA_URL]
+
+
+static func _dwg_by_oda(dwg: String, dxf: String) -> String:
+	var oda := find_oda()
 	# It converts folders: give it one holding just this file.
 	var work := OS.get_user_data_dir().path_join("dwg_%d" % Time.get_ticks_usec())
 	var into := work.path_join("in")

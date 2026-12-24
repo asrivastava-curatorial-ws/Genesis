@@ -180,15 +180,15 @@ static func _build(main: Node, out_dir: String) -> void:
 	var drawing: Dictionary = GnCadImport.add_drawing(src.path_join("plan.dxf"))
 	_step("4", not drawing.has("error"), "Import an architectural drawing (DXF) %s" % drawing.get("error", ""))
 	# 4b, 4c. A plan plotted to PDF at 1:100: read as lines, and as a picture
-	# (through Poppler or MuPDF). Hidden afterwards, so the renders stay clear.
+	# (through PDFium). Hidden afterwards, so the renders stay clear.
 	var plot := src.path_join("plan_1to100.pdf")
 	PdfFile.test_plan(plot)
 	var pd: Dictionary = GnCadImport.add_drawing(plot, 1, 100.0)
 	_step("4b", not pd.has("error"), "Import a CAD drawing plotted to PDF (1:100), as lines %s" % pd.get("error", ""))
 	if pd.has("node"):
 		pd.node.visible = false
-	if GnCadImport.find_tool(["pdftoppm", "mutool"]) == "":
-		_step("4c", "neither Poppler nor MuPDF is installed on this computer", "Import a PDF floor plan")
+	if GnCadImport.pdf_reader() == "":
+		_step("4c", "nothing on this computer draws PDF pages", "Import a PDF floor plan")
 	else:
 		var pp: Dictionary = GnCadImport.add_plan(plot, 30.0, 100.0, 1)
 		var sheet := -1.0

@@ -95,7 +95,7 @@ func _build() -> void:
 		col.add_child(how)
 	else:
 		var none := Label.new()
-		none.text = "The photoreal engines were not found; they come with the program. See Tools > Other Programs."
+		none.text = "The photoreal engines were not found; they come with the program. See Tools > What Oriel Uses."
 		none.theme_type_variation = &"SmallLabel"
 		none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		none.custom_minimum_size.x = 360

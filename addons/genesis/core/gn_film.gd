@@ -304,16 +304,42 @@ static func sound_args(film: Dictionary, seconds: float) -> Array:
 		"-map", "0:v:0", "-map", "1:a:0", "-t", "%.3f" % seconds]
 
 
+## Makes the video out of a folder of frames, on the graphics card when that
+## works and on the processor when it does not. `say` gets words on how far it
+## is. Returns "" or what went wrong.
+static func encode(frames_dir: String, fps: int, out: String, film: Dictionary, seconds: float, host: Node, say := Callable()) -> String:
+	if GnFfmpeg.find() == "":
+		return GnFfmpeg.missing_text()
+	var total := maxi(roundi(seconds * fps), 1)
+	var first := Image.load_from_file(frames_dir.path_join("frame_00000.png")) if FileAccess.file_exists(frames_dir.path_join("frame_00000.png")) else null
+	var size := first.get_size() if first else Vector2i(1920, 1080)
+	if say.is_valid():
+		say.call("Making the video…")
+	var ways: Array = [GnFfmpeg.encoder_for(size)]
+	if ways[0] != GnFfmpeg.PROCESSOR:
+		ways.append(GnFfmpeg.PROCESSOR)
+	for way in ways:
+		if FileAccess.file_exists(out):
+			DirAccess.remove_absolute(out)
+		var code := await GnFfmpeg.run(video_args(frames_dir + "/frame_%05d.png", fps, out, film, seconds, way), host,
+			func(done): if say.is_valid() and done > 0: say.call("Making the video: %d of %d frames" % [mini(done, total), total]))
+		if code == 0 and FileAccess.file_exists(out) and FileAccess.get_size(out) > 0:
+			return ""
+	return "FFmpeg could not make the video; the frames are in %s." % frames_dir
+
+
 ## Joins frames into a video with the film's sound: FFmpeg's arguments.
-static func video_args(frames_pattern: String, fps: int, out: String, film: Dictionary, seconds: float) -> Array:
+## `encoder` is how the picture is encoded (gn_ffmpeg.gd).
+static func video_args(frames_pattern: String, fps: int, out: String, film: Dictionary, seconds: float, encoder: Array = []) -> Array:
+	var picture: Array = encoder if not encoder.is_empty() else GnFfmpeg.PROCESSOR
 	var args := ["-y", "-framerate", str(fps), "-i", frames_pattern]
 	var sound := sound_args(film, seconds)
 	if not sound.is_empty():
 		# The sound is the second input: its -i goes before the output's settings.
 		args.append_array(sound.slice(0, 4))
-		args.append_array(["-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "17", "-preset", "slow"])
+		args.append_array(picture)
 		args.append_array(sound.slice(4))
 	else:
-		args.append_array(["-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "17", "-preset", "slow"])
+		args.append_array(picture)
 	args.append(out)
 	return args

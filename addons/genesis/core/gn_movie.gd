@@ -271,10 +271,8 @@ static func render(list: Array, size: Vector2i, host: Node, movie_name: String,
 	var film := GnFilm.settings()
 	await GnFilm.finish_frames(ProjectSettings.globalize_path(dir), list, film, fps, host)
 	var out := ProjectSettings.globalize_path("%s/%s.mp4" % [GnPaths.at(GnRender.OUTPUT_DIR), movie_name])
-	var args := GnFilm.video_args(ProjectSettings.globalize_path(dir) + "/frame_%05d.png", fps, out, film, duration(list))
-	var ffmpeg := GnFfmpeg.find()
-	var code := GnPaths.run(ffmpeg, args, [], true) if ffmpeg != "" else -1
-	return out if code == 0 and FileAccess.file_exists(out) else ProjectSettings.globalize_path(dir)
+	var bad: String = await GnFilm.encode(ProjectSettings.globalize_path(dir), fps, out, film, duration(list), host)
+	return out if bad == "" else ProjectSettings.globalize_path(dir)
 
 
 ## The film through Eevee or Cycles: the scene is written once, then every
@@ -379,7 +377,5 @@ static func render_photoreal(list: Array, size: Vector2i, host: Node, movie_name
 		say.call("The edit: transitions and titles…")
 		await GnFilm.finish_frames(base, list, film, fps, host)
 	var out := ProjectSettings.globalize_path("%s/%s_%s.mp4" % [GnPaths.at(GnRender.OUTPUT_DIR), movie_name, engine])
-	var args := GnFilm.video_args(base + "/frame_%05d.png", fps, out, film, duration(list))
-	var ffmpeg := GnFfmpeg.find()
-	var code := GnPaths.run(ffmpeg, args, [], true) if ffmpeg != "" else -1
-	return out if code == 0 and FileAccess.file_exists(out) else base
+	var bad: String = await GnFilm.encode(base, fps, out, film, duration(list), host, say)
+	return out if bad == "" else base

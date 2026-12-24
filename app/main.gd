@@ -232,7 +232,7 @@ func _register_actions() -> void:
 	A.add("app.preferences", "Preferences…", preferences, [K.key(KEY_COMMA, true)])
 	A.add("help.about", "About %s" % App.NAME, about)
 	A.add("help.logs", "Show the Log Folder", _show_logs)
-	A.add("tools.dependencies", "Other Programs…", dependencies)
+	A.add("tools.dependencies", "What Oriel Uses…", dependencies)
 	A.add("tools.graphics", "Graphics Card…", graphics)
 	A.add("tools.library", "Asset Library…", library)
 	A.add("view.fullscreen", "Full Screen", _toggle_fullscreen, [K.key(KEY_F11)])

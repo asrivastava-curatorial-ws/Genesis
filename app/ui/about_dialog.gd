@@ -40,7 +40,7 @@ func _init() -> void:
 	text.bbcode_enabled = true
 	text.fit_content = true
 	text.custom_minimum_size = Vector2(560, 0)
-	text.text = "Free architectural and event visualisation, on the Godot engine.\n\nThis program is free software under the MIT licence. Every bundled model carries its own licence record. The look follows GitHub's Dark Default colour theme (MIT); the type is JetBrains Mono (SIL Open Font Licence 1.1); the icons are Lucide's (ISC). The licences of the optional tools it can use (FFmpeg, Blender, Real-ESRGAN, Poppler, ODA File Converter) and of OpenStreetMap data apply to them; see THIRD_PARTY_NOTICES.md."
+	text.text = "Free architectural and event visualisation, on the Godot engine.\n\nThis program is free software under the MIT licence. Every bundled model carries its own licence record. The colours follow GitHub's dark theme (MIT); the typefaces are JetBrains Mono and Inter (SIL Open Font Licence 1.1); the icons are Lucide's (ISC).\n\nThe programs that come with it run beside it, each under its own licence: Blender's engines, FFmpeg and LibreDWG (GPL 3 or later), IfcOpenShell (LGPL), Real-ESRGAN, Assimp and PDFium (BSD). Their texts are in engine/LICENSES and tools/, and everything is listed in THIRD_PARTY_NOTICES.md."
 	col.add_child(text)
 	add_button("Copy diagnostics", false, "copy")
 	add_button("Licence", false, "licence")

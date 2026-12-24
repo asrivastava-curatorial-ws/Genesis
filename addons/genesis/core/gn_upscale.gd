@@ -1,13 +1,15 @@
 @tool
 extends RefCounted
 const GnPaths := preload("res://addons/genesis/core/gn_paths.gd")
+const GnTools := preload("res://addons/genesis/core/gn_tools.gd")
 
 # AI upscaling of a finished render with Real-ESRGAN (BSD-3-Clause, by
 # Xintao Wang et al.), the open image upscaler, run as its own small
-# program on the GPU. It is not bundled: the first upscale downloads the
-# build for this computer from the project's GitHub release (about 45 MB),
-# checks it against the fingerprint below, and keeps it in the user's tools
-# folder (GnPaths.tool_dir), shared by every project.
+# program on the GPU. It comes with Oriel (gn_tools.gd). Where it did not (in
+# the Godot editor), the first upscale downloads the build for this computer
+# from the project's GitHub release (about 45 MB), checks it against the
+# fingerprint below, and keeps it in the user's tools folder
+# (GnPaths.tool_dir), shared by every project.
 #
 # It sharpens edges and fine texture well; like every AI upscaler it can
 # invent detail in very fine repeating patterns and smooth away hairlines.
@@ -136,7 +138,8 @@ static func _download(url: String, to: String, host: Node, progress: Callable, e
 
 
 static func _dir() -> String:
-	return ProjectSettings.globalize_path(GnPaths.tool_dir("realesrgan"))
+	var own := GnTools.folder("realesrgan")
+	return own if own != "" else ProjectSettings.globalize_path(GnPaths.tool_dir("realesrgan"))
 
 
 static func _os() -> String:

@@ -8,6 +8,8 @@ HERE="$(cd "$(dirname "$0")/.." && pwd)"
 GODOT="${GODOT:-godot}"
 # The built Eevee and Cycles engine, when it has been built (tools/build_engine.sh).
 [ -x "$HERE/build/engine/python/bin/python3" ] && export ORIEL_ENGINE="${ORIEL_ENGINE:-$HERE/build/engine/python/bin/python3}"
+# The programs that come with Oriel, when they have been fetched (tools/build_tools.sh).
+[ -d "$HERE/build/tools" ] && export ORIEL_TOOLS="${ORIEL_TOOLS:-$HERE/build/tools}"
 TMP="$(mktemp -d)"
 cp -r "$HERE/project.godot" "$HERE/addons" "$HERE/app" "$TMP/"
 [ -f "$HERE/LICENSE" ] && cp "$HERE/LICENSE" "$TMP/"
