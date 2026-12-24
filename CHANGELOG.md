@@ -1,5 +1,54 @@
 # Changelog
 
+## 1.0.0-rc7 (Oriel)
+
+A new interface, made for people opening such a program for the first time; everything inside, on Windows and Linux; and the graphics card put to work. Every feature of rc6 is kept, and rc6 projects open unchanged.
+
+### A new interface
+- **A large 3D view, with everything round it in reach**: four modes along the top (*Build*, *Photo*, *Film*, *Share*), their steps with names down the left, a tray of large pictures under the view, tools floating over it, the scene and its properties on the right. In the spirit of today's visualisation programs; a design of Oriel's own.
+- **Colours that can be read.** Three palettes (*Night*, *High contrast*, *Day*), larger words, JetBrains Mono or Inter. On Night, words stand 14 to 1 against their ground, and the quietest hints 6.7 to 1 (WCAG asks for 4.5). Each kind of thing has its colour in the scene list.
+- **What is used seldom is folded away**, one click off; *Show every setting* unfolds it all.
+- **Render is one button**: *Quick look*, *Presentation* or *Print*, with about how long it will take on this computer. Go on working while it renders; the picture opens over the view, with **before and after**, ×2 enlargement and *Save a copy* (PNG, JPG, WebP).
+- **Search (Ctrl+K)**: every command, page, setting, mood, object and model by name, and it lights up where a setting is.
+- **Click a surface, then a material**, or drag the material onto it. **Click a mood** for the light: ten of them, each one step to undo. **Styles are shown on your own view.**
+- *Tab* leaves only the 3D view.
+
+### For beginners
+- **First steps**: five things to do, on a card that ticks itself and shows where to click.
+- **Projects that begin with something**: an empty site, a room, an exhibition hall, a stage.
+- **Exhibits**: plinths, glass cases, wall panels that hang where you point, standing panels, kiosks, rope barriers and benches, beside the stages, screens and lights that were there; 35 pieces in one catalogue, with pictures.
+
+### The asset library in one click
+- *Tools > Asset Library…*: from a taste (150 MB) to **everything Poly Haven and ambientCG have**, fetched while you work, four things at a time. It pauses, and carries on after a break or a restart; nothing is fetched twice. It can live on another disk.
+- Materials and models are made ready beside the program, which no longer stands still meanwhile.
+- `--get-assets --size everything` does the same from a terminal.
+
+### Ready for the graphics card
+- Oriel finds the card, sets the 3D view to suit it, and tells what is in the way when it cannot use it. *Time it* compares the card with the processor.
+- **Photoreal pictures are denoised on the card too**; until now that was left to the processor.
+- **The scene's pictures take a quarter of the room on the card**: a compressor of Oriel's own (BC7) runs on the card itself a moment after the scene opens. A picture where it would show is left alone.
+- **Films are encoded on the card** where that works (NVIDIA, AMD, Intel), and beside the program: it no longer stands still while a film is put together.
+
+### Everything inside
+- **FFmpeg, Real-ESRGAN, a PDF reader (PDFium) and a DWG reader (LibreDWG)** come with Oriel, beside Blender's engines (5.2.6 LTS). DWG needs nothing else any more; files from R14 to 2018 were read.
+- *Tools > What Oriel Uses… > Try them all*, or `Oriel -- --check`: renders, encodes, enlarges and reads something with each part, and says what works on this computer.
+- The engines start in a third of the time (their Python is compiled beforehand).
+
+### Windows, Debian and Ubuntu
+- **A Windows installer** that needs no administrator, with Microsoft's C++ runtime inside; **a .deb** for Debian, Ubuntu and Mint; the AppImage as before. All three are made on Linux, from one lay-out.
+- A workflow for GitHub that installs all three on real Windows and Ubuntu computers when a release is published, and tests them there.
+
+### Fixes
+- **Settings that were forgotten**: the chosen renderer, quality, device and the engine's place were not kept from one start to the next.
+- A mood or a page changed by *Undo* went on showing the old values.
+- Haze and bounced light were left out when several light settings were set at once.
+- The first click on a surface did not pick it on the Materials page.
+- The live photoreal view could miss a change on Windows, where a file that is being read cannot be replaced.
+- Cards and hints no longer lie under the mouse while something is being placed or drawn.
+
+### Tests
+- New suites: the interface (66 checks: contrast, every menu entry and key, every page's width, templates, moods, exhibits, the first steps, the search, settings that last) and the library (20 checks against a stand-in server with breaks, pauses and a source that is away). With the others, 757 checks without a display.
+
 ## 1.0.0-rc6 (Oriel)
 
 Walkthroughs for the web and for headsets, as Shapespark makes them, and rooms that look like rooms. Every feature of rc5 is kept, and rc5 projects open unchanged.

@@ -1,12 +1,12 @@
 # Third-party notices
 
-Genesis Community is MIT-licensed (see `LICENSE`). It is built on the Godot Engine and can use several free programs that are **not** shipped with it. This file lists what is in the release and what it may call.
+Oriel is MIT-licensed (see `LICENSE`). It is built on the Godot Engine, and several free programs come with it, each running as a program of its own under its own licence. This file lists what is in the release, under which licence, and where its source is.
 
 ## Shipped in the release
 
 | Component | Licence | Where |
 |---|---|---|
-| Genesis Community (this program, its scripts, shaders and tools) | MIT | everything under `app/`, `addons/genesis/`, `tools/` |
+| Oriel (this program, its scripts, shaders and tools; begun as Genesis by Utopian Academy) | MIT | everything under `app/`, `addons/genesis/`, `tools/` |
 | Godot Engine 4.7.2 and the components compiled into it | MIT, and the licences listed below | the executables |
 | The model library (295 models) | CC0-1.0 | `genesis_assets/`, each with its `.license.json`; see `docs/ASSET_LICENSING.md` |
 | The eight material presets and their textures | CC0-1.0 | drawn by `tools/make_materials.gd` when the program is built; `genesis_data/materials/materials.license.json` |
@@ -15,22 +15,26 @@ Genesis Community is MIT-licensed (see `LICENSE`). It is built on the Godot Engi
 | The Interiors demo: five furnished rooms | CC BY 3.0 (three rooms) and CC0-1.0 (two) | `demos/interiors/`, with `CREDITS.txt`; see below |
 | The viewer of web walkthroughs: three.js 0.187.0 and three-mesh-bvh 0.9.18 inside one script, JetBrains Mono (its Latin letters) inside one style sheet | MIT, MIT, OFL-1.1 | `addons/genesis/web/viewer/`, and the `app/` folder of every walkthrough Oriel writes, which carries the licence texts as `app/LICENSES.txt`; see "Web walkthroughs" below |
 | JetBrains Mono 2.304 (the interface typeface: Regular, Medium, SemiBold, Bold, Italic) | OFL-1.1 | `app/ui/fonts/`, with its `OFL.txt` and `AUTHORS.txt`; see "Interface" below |
+| Inter 4 (the other interface typeface: Regular, Medium, SemiBold, Bold, Italic) | OFL-1.1 | `app/ui/fonts/`, with its `Inter-OFL.txt`; see "Interface" below |
 | Lucide 1.67.0 icons (169 of them; some derived from Feather) | ISC; MIT for the Feather-derived ones | inside `addons/genesis/ui/gn_icons.gd`, which carries the licence text; see "Interface" below |
-| The GitHub Dark Default colour values (from the GitHub VS Code theme 6.3.5, built on Primer primitives 7.10.0) | MIT | the colour constants in `app/ui/genesis_theme.gd`; see "Interface" below |
+| Colours after GitHub's dark theme (GitHub VS Code theme 6.3.5, built on Primer primitives 7.10.0) | MIT | `addons/genesis/ui/gn_palette.gd`; see "Interface" below |
+| Blender 5.2.6 as a Python module, CPython, IfcOpenShell, Assimp, PDFium and their packages | GPL-3.0-or-later, PSF-2.0, LGPL-3.0-or-later, BSD-3-Clause and others | `engine/`, with the texts in `engine/LICENSES/`; see "The render engines" below |
+| FFmpeg 8.1.3 | GPL-3.0-or-later | `tools/ffmpeg/`; see "The tools" below |
+| Real-ESRGAN 0.2.5.0 | BSD-3-Clause | `tools/realesrgan/`; see "The tools" below |
+| LibreDWG 0.15 (`dwg2dxf`) | GPL-3.0-or-later | `tools/libredwg/`; see "The tools" below |
+| Microsoft Visual C++ runtime 14.51 (Windows only) | Microsoft's terms for redistributing it | `engine/python/`; see "The render engines" below |
 
 Models and skies a user adds to their own library carry the licence the user gives them, in a `.license.json` beside each; they are the user's, not part of the release.
 
 ## Used if present, not shipped
 
-These are separate programs. Genesis finds them on the computer (or, for Real-ESRGAN, downloads the official build when the user asks), runs them as separate processes, and never links to them.
+Separate programs that Oriel finds on the computer and runs as separate processes; it never links to them, and needs none of them.
 
 | Program | Licence | Used for |
 |---|---|---|
-| Real-ESRGAN (realesrgan-ncnn-vulkan v0.2.5.0, model realesrgan-x4plus) | BSD-3-Clause; its licence is downloaded beside it | AI upscaling |
-| FFmpeg | LGPL-2.1+ or GPL-2+, depending on the build installed | films (MP4), live video |
-| Blender | GPL-2.0+ | converting .blend files |
-| Poppler (pdftoppm) or MuPDF (mutool) | GPL | PDF pages as plans |
-| ODA File Converter | proprietary freeware (Open Design Alliance terms) | DWG to DXF |
+| ODA File Converter | proprietary freeware (Open Design Alliance terms) | DWG to DXF, instead of LibreDWG |
+| A Blender of your own | GPL-3.0-or-later | `.blend` files, or rendering, instead of the engine inside |
+| FFmpeg, Poppler or MuPDF of your own | GPL | only where the ones inside are missing (the Godot editor plugin) |
 
 ## Data used at run time
 
@@ -46,6 +50,10 @@ These are separate programs. Genesis finds them on the computer (or, for Real-ES
 ### JetBrains Mono
 
 The interface is set in JetBrains Mono 2.304, from https://github.com/JetBrains/JetBrainsMono (release v2.304). Copyright 2020 The JetBrains Mono Project Authors. It is licensed under the SIL Open Font License, Version 1.1 (the full text is under "OFL-1.1" below, and in `app/ui/fonts/OFL.txt`). The font files are unchanged.
+
+### Inter
+
+Inter 4, from https://github.com/rsms/inter. Copyright 2016 The Inter Project Authors. SIL Open Font License, Version 1.1 (the full text is under "OFL-1.1" below, and in `app/ui/fonts/Inter-OFL.txt`). The font files are unchanged.
 
 ### Lucide icons
 
@@ -1981,17 +1989,28 @@ NVIDIA HAS BEEN ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ```
 
-## The render engines (Eevee and Cycles), in the AppImage's `engine/` folder
+## The render engines (Eevee and Cycles), in the `engine/` folder
 
-- **Blender 5.2.3 as a Python module** (`bpy`, by the Blender Foundation, from PyPI, unmodified): GNU General Public Licence, version 3 or later. Its full text is `engine/LICENSES/Blender-GPL-3.0.txt`. Blender's source code for this version: <https://download.blender.org/source/blender-5.2.3.tar.xz> and <https://projects.blender.org/blender/blender> (tag v5.2.3); the libraries Blender uses and their licences are listed in that source under `release/license`. Oriel runs Blender's engines as a separate program and does not link to them; Oriel's own code stays under the MIT licence.
+- **Blender 5.2.6 as a Python module** (`bpy`, by the Blender Foundation, from PyPI, unmodified): GNU General Public Licence, version 3 or later. Its full text is `engine/LICENSES/Blender-GPL-3.0.txt`. Blender's source code for this version: <https://download.blender.org/source/blender-5.2.6.tar.xz> and <https://projects.blender.org/blender/blender> (tag v5.2.6); the libraries Blender uses and their licences are listed in that source under `release/license`. Oriel runs Blender's engines as a separate program and does not link to them; Oriel's own code stays under the MIT licence.
 - **CPython 3.13.14** (python-build-standalone): Python Software Foundation Licence 2.0 (`engine/LICENSES/Python-PSF-2.0.txt`).
 - **IfcOpenShell 0.9.0** (from PyPI, unmodified), which reads IFC building models: GNU Lesser General Public Licence, version 3 or later (`engine/LICENSES/IfcOpenShell-LGPL-3.0.txt`, with the GPL text above, which the LGPL adds to). It carries Open CASCADE Technology (LGPL-2.1 with an exception), CGAL, Boost and others. Source: <https://github.com/IfcOpenShell/IfcOpenShell> (tag v0.9.0).
 - **assimp-py 1.2.0** (MIT) with the **Open Asset Import Library, Assimp** (BSD-3-Clause), which reads Collada, 3DS and other model formats. Source: <https://github.com/ranjian0/assimp_py> and <https://github.com/assimp/assimp>.
-- **numpy, zstandard, requests, urllib3, idna, certifi, charset-normalizer, attrs, cattrs, typing_extensions, pip** and the other Python packages these need: their licences (BSD-3-Clause, Apache-2.0, MIT, MPL-2.0, PSF-2.0) are in `engine/LICENSES/`.
+- **pypdfium2 5.16.0** (Apache-2.0 or BSD-3-Clause) with **PDFium** (BSD-3-Clause, © The PDFium Authors), which draws the pages of PDF plans; PDFium carries FreeType, OpenJPEG, libjpeg-turbo, zlib, libpng, ICU and others under their own licences. Source: <https://github.com/pypdfium2-team/pypdfium2> and <https://pdfium.googlesource.com/pdfium>.
+- **Microsoft Visual C++ runtime 14.51.36231** (`msvcp140*.dll`, `vcruntime140*.dll`, `concrt140.dll`, `vcomp140.dll`; Windows only), from the `msvc-runtime` package on PyPI: redistributed as Microsoft's licence terms for Visual Studio allow.
+- **numpy, zstandard, requests, urllib3, idna, certifi, charset-normalizer, attrs, cattrs, typing_extensions** and the other Python packages these need: their licences (BSD-3-Clause, Apache-2.0, MIT, MPL-2.0, PSF-2.0) are in `engine/LICENSES/`.
+
+## The tools, in the `tools/` folder
+
+Put there by `tools/build_tools.sh`, which checks each against a fingerprint; each has its licence and a `README.txt` beside it. Oriel runs them as separate programs.
+
+- **FFmpeg n8.1.3** (build `n8.1.3-1018-g945159fc5b` of 30 November 2026 by <https://github.com/BtbN/FFmpeg-Builds>, the *gpl* variant, unmodified): GNU General Public License, version 3 or later (`tools/ffmpeg/LICENSE.txt`), with x264, x265, libvpx, dav1d, SVT-AV1, libass, libsrt, Opus and others inside. Source: <https://github.com/FFmpeg/FFmpeg> (commit 945159fc5b); the scripts of the build and the versions of its libraries: <https://github.com/BtbN/FFmpeg-Builds> (tag autobuild-2026-11-30-12-45).
+- **Real-ESRGAN v0.2.5.0** (`realesrgan-ncnn-vulkan` and the model `realesrgan-x4plus`, unmodified): BSD-3-Clause, © 2021 Xintao Wang (`tools/realesrgan/LICENSE.txt`). It carries ncnn (BSD-3-Clause, © THL A29 Limited, a Tencent company), realsr-ncnn-vulkan (MIT, © nihui), stb (public domain or MIT) and libwebp (BSD-3-Clause), and on Windows Microsoft's OpenMP runtime. Source: <https://github.com/xinntao/Real-ESRGAN> and <https://github.com/xinntao/Real-ESRGAN-ncnn-vulkan>.
+- **GNU LibreDWG 0.15** (its program `dwg2dxf`): GNU General Public License, version 3 or later (`tools/libredwg/LICENSE.txt`). On Linux built from its unmodified source by `tools/build_tools.sh`; on Windows its own build, with GNU libiconv (LGPL-2.1-or-later). Source: <https://github.com/LibreDWG/libredwg/releases/download/0.15/libredwg-0.15.tar.xz>.
+- `oriel_assets.py` and `starter_pack.json` are Oriel's own (MIT).
 
 ## Web walkthroughs
 
-A walkthrough written by the *Web* page is a folder with a viewer in it, and the viewer is what a visitor's browser runs. It is Oriel's own code (MIT) bundled into one script with:
+A walkthrough written under *Share > Walkthrough* is a folder with a viewer in it, and the viewer is what a visitor's browser runs. It is Oriel's own code (MIT) bundled into one script with:
 
 - **three.js 0.187.0**, © 2010-2026 three.js authors, MIT: the drawing, the glTF reader, WebXR.
 - **three-mesh-bvh 0.9.18**, © 2018 Garrett Johnson, MIT: what a visitor walks on and into.
@@ -1999,7 +2018,7 @@ A walkthrough written by the *Web* page is a folder with a viewer in it, and the
 
 Their licence texts are in `app/LICENSES.txt` of every walkthrough, so a folder put on a web server carries its notices with it. Nothing in a walkthrough is fetched from anywhere else.
 
-The light of a baked walkthrough is cleaned of noise by **Open Image Denoise** (Intel, Apache-2.0), which is part of the render engines below.
+The light of a baked walkthrough is cleaned of noise by **Open Image Denoise** (Intel, Apache-2.0), which is part of the render engines above.
 
 Used to build and to test the viewer, and not shipped: esbuild (MIT), Playwright (Apache-2.0), and Meta's Immersive Web Emulation Runtime, IWER (MIT), which stands in for a headset.
 
