@@ -59,6 +59,11 @@ func _poll() -> void:
 
 ## Particles and seasonal leaf tints are not stored in the scene; put them back
 ## whenever a scene is opened.
+## Whether a tool has the mouse in the 3D view just now: something being placed, painted, measured or drawn.
+func tool_in_hand() -> bool:
+	return placer.active or brush.active or measure.active or paths.drawing
+
+
 func on_scene_opened(root: Node) -> void:
 	if root:
 		GnWeather.apply()

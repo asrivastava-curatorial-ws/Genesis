@@ -60,7 +60,8 @@ func _ready() -> void:
 	App.scenes.opened.connect(_on_scene)
 	App.scenes.closed.connect(look)
 	GnHost.undo_redo().changed.connect(look)
-	App.modules.placer.changed.connect(look)
+	for tool in _tools():
+		tool.changed.connect(look)
 	get_parent().resized.connect(look)
 	ws.guide_moved.connect(look)
 	look()
@@ -73,7 +74,12 @@ func _exit_tree() -> void:
 	if App.host:
 		GnHost.undo_redo().changed.disconnect(look)
 	if App.modules:
-		App.modules.placer.changed.disconnect(look)
+		for tool in _tools():
+			tool.changed.disconnect(look)
+
+
+static func _tools() -> Array:
+	return [App.modules.placer, App.modules.brush, App.modules.measure, App.modules.paths]
 
 
 func _on_scene(_root: Node) -> void:
@@ -83,7 +89,7 @@ func _on_scene(_root: Node) -> void:
 
 ## Shows the card when there is nothing in the scene but sun, sky, ground and views.
 func look() -> void:
-	visible = not _put_away and App.scenes.has_scene() and not App.modules.placer.active and is_empty(App.scenes.root)
+	visible = not _put_away and App.scenes.has_scene() and not App.modules.tool_in_hand() and is_empty(App.scenes.root)
 	if visible:
 		_place()
 

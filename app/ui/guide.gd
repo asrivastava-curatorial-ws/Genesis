@@ -31,6 +31,7 @@ var holding := false:
 		if not on:
 			_on_scene(null)
 
+var _wanted := false
 var _rows := {}
 var _count: Label
 var _bar: ProgressBar
@@ -126,13 +127,24 @@ func _ready() -> void:
 	page.rendered.connect(func(_path, _seconds): tick("render"))
 	_on_scene(null)
 	_show()
-	var s: Dictionary = App.settings.get_value("guide", {})
-	visible = not bool(s.get("hidden", false)) and not finished()
+	_wanted = not bool(App.settings.get_value("guide/hidden", false)) and not finished()
+	for tool in [App.modules.placer, App.modules.brush, App.modules.measure, App.modules.paths]:
+		tool.changed.connect(_step_aside)
+	_step_aside()
+
+
+# Out of the way while a tool has the mouse: a click meant for the scene must not land on the card.
+func _step_aside() -> void:
+	visible = _wanted and not App.modules.tool_in_hand()
 
 
 func _exit_tree() -> void:
-	if App.modules and App.modules.placer.placed.is_connected(_on_placed):
-		App.modules.placer.placed.disconnect(_on_placed)
+	if App.modules:
+		if App.modules.placer.placed.is_connected(_on_placed):
+			App.modules.placer.placed.disconnect(_on_placed)
+		for tool in [App.modules.placer, App.modules.brush, App.modules.measure, App.modules.paths]:
+			if tool.changed.is_connected(_step_aside):
+				tool.changed.disconnect(_step_aside)
 	if App.host and GnHost.undo_redo().changed.is_connected(_on_changed):
 		GnHost.undo_redo().changed.disconnect(_on_changed)
 	if App.scenes and App.scenes.opened.is_connected(_on_scene):
@@ -179,6 +191,7 @@ func tick(step: String) -> void:
 	if finished() and visible:
 		App.notify.success("That is the whole way, from an empty site to a finished picture.", "Film and Share, along the top, make films and walkthroughs of the same scene.")
 		await get_tree().create_timer(1.5).timeout
+		_wanted = false
 		visible = false
 
 
@@ -221,6 +234,7 @@ func show_me(step: String) -> void:
 
 
 func put_away() -> void:
+	_wanted = false
 	visible = false
 	App.settings.set_value("guide/hidden", true)
 	App.settings.save()
@@ -237,4 +251,5 @@ func toggle() -> void:
 	App.settings.save()
 	_on_scene(null)
 	_show()
-	visible = true
+	_wanted = true
+	_step_aside()
