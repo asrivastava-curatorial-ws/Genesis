@@ -206,7 +206,7 @@ static func find_blender() -> String:
 	var candidates := []
 	if OS.get_name() == "Windows":
 		var pf := OS.get_environment("ProgramFiles")
-		if pf != "":
+		if pf != "" and DirAccess.dir_exists_absolute(pf.path_join("Blender Foundation")):
 			for d in DirAccess.get_directories_at(pf.path_join("Blender Foundation")):
 				candidates.append(pf.path_join("Blender Foundation").path_join(d).path_join("blender.exe"))
 	else:
@@ -263,7 +263,7 @@ static func blend_to_glb(source: String) -> Dictionary:
 	if problem != "":
 		push_warning(problem + " Trying the built-in engine.")
 	var heard := []
-	var c := GnPaths.run(str(eng.path), ["-I", script], heard, true)
+	var c := GnPaths.run(str(eng.path), GnPaths.PYTHON + [script], heard, true)
 	DirAccess.remove_absolute(script)
 	if c != 0 or not FileAccess.file_exists(out):
 		return _fail("The built-in Blender engine could not read %s (exit %d). %s" % [source.get_file(), c, "\n".join(heard).right(400)])
@@ -298,7 +298,7 @@ static func engine_to_glb(source: String, up := "y") -> Dictionary:
 	pf.store_string(JSON.stringify({"mode": "model", "input": source, "output": out, "up": up, "result": result}))
 	pf.close()
 	var heard := []
-	var args: Array = ["-I", script, "--", params] if eng.kind == "module" \
+	var args: Array = GnPaths.PYTHON + [script, "--", params] if eng.kind == "module" \
 		else ["-b", "--factory-startup", "--python", script, "--", params]
 	var code := GnPaths.run(str(eng.path), args, heard, true)
 	var res: Variant = JSON.parse_string(FileAccess.get_file_as_string(result)) if FileAccess.file_exists(result) else null

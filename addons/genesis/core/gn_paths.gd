@@ -19,6 +19,12 @@ extends RefCounted
 
 const GnHost := preload("res://addons/genesis/core/gn_host.gd")
 
+## How the engine's own Python is started: apart from any other Python on the
+## computer, and in UTF-8 whatever the system's letters are. (Windows would give
+## it a code page of 256 letters, and it stops at the first name in Devanagari
+## or Kannada that it has something to say about.)
+const PYTHON := ["-I", "-X", "utf8"]
+
 ## genesis_data folders that hold a project's own files.
 const PROJECT_DATA := ["plans", "cad", "backplates", "content", "textures", "tiles", "looks", "weathering", "logos", "sites", "skies", "web_media"]
 
@@ -61,7 +67,6 @@ static func remove_tree(dir: String) -> void:
 	DirAccess.remove_absolute(dir)
 
 
-## A folder for things that can always be made again (measurements, previews).
 ## OS.execute, with the program and its arguments arriving exactly as given.
 ## On Linux and macOS Godot runs OS.execute through the shell, each argument
 ## in double quotes, so a `"`, `$`, backquote or backslash in a path (a project
@@ -80,6 +85,7 @@ static func _shell_safe(text: String) -> String:
 	return text.replace("\\", "\\\\").replace("\"", "\\\"").replace("$", "\\$").replace("`", "\\`")
 
 
+## A folder for things that can always be made again (measurements, previews).
 static func cache_dir(what: String) -> String:
 	var dir := ProjectSettings.globalize_path("user://cache").path_join(what)
 	DirAccess.make_dir_recursive_absolute(dir)

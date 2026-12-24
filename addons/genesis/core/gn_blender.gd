@@ -73,13 +73,17 @@ static func at_hand() -> String:
 	return bundled_python()
 
 
-## The Python beside the program that carries Blender's engines, or "".
+## The Python beside the program that carries Blender's engines, or "". (Run
+## from the source, the one tools/build_engine.sh made.)
 static func bundled_python() -> String:
-	var base := OS.get_executable_path().get_base_dir().path_join("engine")
-	for rel in ["python/bin/python3", "python/python.exe", "bin/python3"]:
-		var p := base.path_join(rel)
-		if FileAccess.file_exists(p):
-			return p
+	var bases := [OS.get_executable_path().get_base_dir().path_join("engine")]
+	if OS.has_feature("editor"):
+		bases.append(ProjectSettings.globalize_path("res://build").path_join("engine-windows" if OS.get_name() == "Windows" else "engine"))
+	for base in bases:
+		for rel in ["python/bin/python3", "python/python.exe", "bin/python3"]:
+			var p: String = base.path_join(rel)
+			if FileAccess.file_exists(p):
+				return p
 	return ""
 
 
@@ -88,7 +92,7 @@ static func _probe(program: String) -> Dictionary:
 	var out := []
 	var name := program.get_file().to_lower()
 	if name.begins_with("python"):
-		var code := GnPaths.run(program, PackedStringArray(["-I", "-c",
+		var code := GnPaths.run(program, PackedStringArray(GnPaths.PYTHON + ["-c",
 			"import bpy, sys; sys.stdout.write('BPY ' + bpy.app.version_string)"]), out, true)
 		var text := "\n".join(out)
 		var at := text.find("BPY ")
@@ -169,7 +173,7 @@ static func run(job_data: Dictionary, dir: String, host: Node, progress := Calla
 	DirAccess.remove_absolute(status_path)
 	var args := PackedStringArray()
 	if eng.kind == "module":
-		args = ["-I", "-u", script_path, "--", dir.path_join("job.json")]
+		args = GnPaths.PYTHON + ["-u", script_path, "--", dir.path_join("job.json")]
 	else:
 		args = ["-b", "--factory-startup", "--python", script_path, "--", dir.path_join("job.json")]
 	# Everything the engine says goes to the job's log, not the program's console.
@@ -264,7 +268,7 @@ static func convert(host: Node, params: Dictionary) -> Dictionary:
 	var pf := FileAccess.open(dir.path_join("params.json"), FileAccess.WRITE)
 	pf.store_string(JSON.stringify(params))
 	pf.close()
-	var args := PackedStringArray(["-I", "-u", script, "--", dir.path_join("params.json")]) if eng.kind == "module" \
+	var args := PackedStringArray(GnPaths.PYTHON + ["-u", script, "--", dir.path_join("params.json")]) if eng.kind == "module" \
 		else PackedStringArray(["-b", "--factory-startup", "--python", script, "--", dir.path_join("params.json")])
 	var pid := OS.create_process(eng.path, args)
 	if pid <= 0:

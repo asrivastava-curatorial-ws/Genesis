@@ -7,6 +7,7 @@ extends RefCounted
 #   Oriel -- --check [file for the report]
 #
 # It says what works, how fast, and why the rest does not; nothing is changed.
+# From a terminal it also makes a new project and renders a picture of it.
 
 const App := preload("res://app/core/app.gd")
 const Graphics := preload("res://app/runtime/graphics.gd")
@@ -14,14 +15,21 @@ const Dependencies := preload("res://app/runtime/dependencies.gd")
 const AboutDialog := preload("res://app/ui/about_dialog.gd")
 const PdfFile := preload("res://app/pdf_file.gd")
 const GnBlender := preload("res://addons/genesis/core/gn_blender.gd")
+const GnCameras := preload("res://addons/genesis/core/gn_cameras.gd")
 const GnCadImport := preload("res://addons/genesis/cad/gn_cad_import.gd")
 const GnDxf := preload("res://addons/genesis/cad/gn_dxf.gd")
 const GnFfmpeg := preload("res://addons/genesis/core/gn_ffmpeg.gd")
 const GnPaths := preload("res://addons/genesis/core/gn_paths.gd")
+const GnPhotoreal := preload("res://addons/genesis/core/gn_photoreal.gd")
 const GnUpscale := preload("res://addons/genesis/core/gn_upscale.gd")
 
 ## A room of 6 × 4 m with a round column, drawn for this, as a DWG (AutoCAD 2000).
 const DWG := "QUMxMDE1AAAAAAAPAdwAAAAXFx4ABgAAAABhAAAAPgEAAAGfAQAAJgAAAAI/AwAAIAAAAAMAAAAAAAAAAARfAwAABAAAAAVjAwAAewAAAJyWlaBOKJmCGuVeQeBfnTpNAM97HyP93jipX3xouE5tM18YAQAAqqpGJQAAAKqqqqqqqkEkySamZmZmZnJP6qqqqoAAAAAAAA4D+aqqoCAQZQUFBQUKqqoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKqqpQUJQqqqqqqqqqAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACqqqUFCUKqqqqqqqqqAqArXo3A9Csc/oZmZmZmZmOUBmkFVVVVFUlBQUFBQoxATEgMDAwMDBQMDELUFBQQFRqUFBQkEkmezAwMDAwMDAwLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMH1JntERTZBOTVDMy0yRDAxLTRBNzctQUMyOC0zQzQyRkNGRkY2NTd9UFEfUFBQqsgIMITg3AIhx1agg5dHsZLMoI2hxLjEqfjFwNz0X+fPtooAAAAAPcByXjtHO1YHOj8jC6AYMEl1yg0AAA0ATBAAAAAAQGpAMDEfMD2MCgBRkAAAAABC6kAw4EMmAExxQAAAAEfpDCpNb2RlbF9TcGFjZcBVAFIICYKBghAIAhAIIYKAIWsPAEySAAAAAEgpAkAwISEhIoBiFwBM5AAAAABIaQVXQUxMU8PADQdAMFBQUNSqGQBM6AAAAABIqQdDT0xVTU5Tw8ANAUAwUFBQ7OoqAETIwEAAAIBAJTQh2AAAAAAAAAAGAAAAAADhboAAAAAAAAAAAGYIDAokIE08KABEyMBAAACAQGV0IdgAAAAAA4W6AAAAAAAAAAABgAAAAAAgV6BmCiQgsTooAETIwEAAAIBApXQh2AAAAAADhboGAAAAAACBHoAAAAAAAIFegGYKJCAqiCgARMjAQAAAgEDldCHYAAAAAAAAAAAAAAAAAIFegYAAAAAAAAAAZgokIFcPKgBEiYBAAACAQSU0IdAAAAAAAcKdAAAAAAAAQJ9AgAAAAAAMBiQMwgEBRIi70hPqABoByQMKERQOASoBEwEb3gEdAS4BLAEsASx2TQACAdAAAAAA/3cBFwAXAAAAAAD/////AAAAAAAAAAAXABcAFwAXAAQAZQUAAAAAAgABAAAAAAAAAAAAAAAAAAABAAACAAYAAAAAAAAAAAAAAAAAAAAAAAcBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+
+
+## Put into the names of the folders and files it works with, as somebody here
+## might name theirs: "check", in Devanagari and in Kannada.
+const LETTERS := "जाँच ಪರೀಕ್ಷೆ"
 
 
 ## Returns a row for each: {"name", "ok", "words", "seconds", "card": whether it
@@ -29,7 +37,7 @@ const DWG := "QUMxMDE1AAAAAAAPAdwAAAAXFx4ABgAAAABhAAAAPgEAAAGfAQAAJgAAAAI/AwAAIA
 ## {"name", "now": true}.
 static func run(host: Node, said := Callable()) -> Array:
 	var rows: Array = []
-	var dir := GnPaths.cache_dir("check").path_join(str(Time.get_ticks_usec()))
+	var dir := GnPaths.cache_dir("check").path_join("%s %d" % [LETTERS, Time.get_ticks_usec()])
 	DirAccess.make_dir_recursive_absolute(dir)
 	var begin := func(name: String): if said.is_valid(): said.call({"name": name, "now": true})
 	var put := func(name: String, ok: bool, words: String, since: int, card := false):
@@ -52,10 +60,10 @@ static func run(host: Node, said := Callable()) -> Array:
 	else:
 		var gpu := float(g.get("gpu_s", -1.0))
 		var cpu := float(g.get("cpu_s", -1.0))
-		put.call("Cycles", cpu > 0.0, ("on %s in %.1f s, on the processor in %.1f s" % [Graphics.cycles_device(), gpu, cpu]) if gpu > 0.0
-			else ("on the processor in %.1f s; no card it can use was found" % cpu if cpu > 0.0 else "nothing was rendered"), t)
+		put.call("Cycles", cpu > 0.0, ("the test picture takes %.1f s on %s, %.1f s on the processor" % [gpu, Graphics.cycles_device(), cpu]) if gpu > 0.0
+			else ("the test picture takes %.1f s on the processor; no card it can use was found" % cpu if cpu > 0.0 else "nothing was rendered"), t)
 		var ee := float(g.get("eevee_s", -1.0))
-		put.call("Eevee", ee > 0.0, "in %.1f s" % ee if ee > 0.0 else str(g.get("eevee_note", "nothing was rendered")), t, true)
+		put.call("Eevee", ee > 0.0, "its test picture takes %.1f s" % ee if ee > 0.0 else str(g.get("eevee_note", "nothing was rendered")), t, true)
 	# A film of one second.
 	begin.call("FFmpeg")
 	t = Time.get_ticks_msec()
@@ -99,6 +107,35 @@ static func run(host: Node, said := Callable()) -> Array:
 	put.call("DWG drawings", why == "", "a drawing read" if why == "" else why, t)
 	GnPaths.remove_tree(dir)
 	return rows
+
+
+## The whole way from a new project to a picture: a room, rendered by Cycles as
+## the Render button does it. For a terminal: it opens a project of its own, and
+## closes it again. Returns a row, as above.
+static func picture(main: Node) -> Dictionary:
+	var row := {"name": "A new picture", "ok": false, "words": "", "seconds": 0.0, "card": false}
+	var t := Time.get_ticks_msec()
+	var parent := GnPaths.cache_dir("check").path_join("%s %d" % [LETTERS, Time.get_ticks_usec()])
+	var why: String = main.make_project(parent, LETTERS, "Room")
+	if why == "":
+		var cams := GnCameras.cameras()
+		var r: Dictionary = await GnPhotoreal.render_stills([cams[0]], Vector2i(320, 180), "cycles", "Draft", main) if not cams.is_empty() \
+			else {"paths": [], "error": "the room has no view"}
+		why = str(r.error)
+		if why == "" and r.paths.is_empty():
+			why = "no picture came of it"
+		if why == "":
+			var img := Image.load_from_file(str(r.paths[0]))
+			img.resize(1, 1, Image.INTERPOLATE_TRILINEAR)
+			var middle := img.get_pixel(0, 0).get_luminance()
+			row.ok = middle > 0.05 and middle < 0.95
+			why = "a room rendered, from a new project to the finished picture" if row.ok else "the picture came out %s" % ("black" if middle < 0.5 else "white")
+		App.projects.close()
+	App.settings.remove_recent(parent.path_join(LETTERS))
+	GnPaths.remove_tree(parent)
+	row.words = why
+	row.seconds = (Time.get_ticks_msec() - t) / 1000.0
+	return row
 
 
 ## All of it as text, for a bug report: the computer, the parts, and what each did.

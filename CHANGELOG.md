@@ -31,7 +31,7 @@ A new interface, made for people opening such a program for the first time; ever
 
 ### Everything inside
 - **FFmpeg, Real-ESRGAN, a PDF reader (PDFium) and a DWG reader (LibreDWG)** come with Oriel, beside Blender's engines (5.2.6 LTS). DWG needs nothing else any more; files from R14 to 2018 were read.
-- *Tools > What Oriel Uses… > Try them all*, or `Oriel -- --check`: renders, encodes, enlarges and reads something with each part, and says what works on this computer.
+- *Tools > What Oriel Uses… > Try them all*, or `Oriel -- --check`: renders, encodes, enlarges and reads something with each part, and says what works on this computer. From a terminal it also makes a project and renders its first picture.
 - The engines start in a third of the time (their Python is compiled beforehand).
 
 ### Windows, Debian and Ubuntu

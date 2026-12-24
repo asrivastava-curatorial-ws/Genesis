@@ -56,7 +56,7 @@ The version is `VERSION` in `app/core/app.gd`; `export_presets.cfg` has it once 
 
 - The icons are Lucide's: `npm pack lucide-static@1.67.0`, unpacked, then `python3 tools/make_icons.py package`.
 - A picture of every page and dialog: `Oriel -- --ui-tour "<project folder>" <out folder>` (needs a display; `--only pages,dialogs` for some).
-- A check of everything that comes along: `Oriel -- --check report.txt`.
+- A check of everything that comes along, and of the way from a new project to a finished picture: `Oriel -- --check report.txt`. (Its folders have names in Devanagari and Kannada on purpose.)
 - The viewer of web walkthroughs is kept built in the repository; `bash tools/build_web_viewer.sh` builds it again (node, npm).
 - The older downloaded library (54 plant species, scanned materials): `python3 tools/setup.py`, then build again.
 - The Godot editor plugin still works: open the folder in the Godot 4.7.2 editor. Its tests: `bash tests/run_all.sh` (needs a graphics card).

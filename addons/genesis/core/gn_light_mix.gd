@@ -97,7 +97,7 @@ static func blend(data: String, weights: Array, tints: Array, out_png: String, h
 		"tints": tints.map(func(c): var l: Color = (c as Color).srgb_to_linear(); return [l.r, l.g, l.b]), "out": out_png}))
 	f.close()
 	DirAccess.remove_absolute(out_png)
-	var args := PackedStringArray(["-I", script, "--mix", params]) if eng.kind == "module" \
+	var args := PackedStringArray(GnPaths.PYTHON + [script, "--mix", params]) if eng.kind == "module" \
 		else PackedStringArray(["-b", "--factory-startup", "--python", script, "--", "--mix", params])
 	var pid := OS.create_process(str(eng.path), args)
 	if pid <= 0:

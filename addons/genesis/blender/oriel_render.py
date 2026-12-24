@@ -98,17 +98,18 @@ def _redirect_output(path):
     if not path:
         return
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
-    # (Started by a windowed program on Windows, there may be no output to begin with.)
     for stream in (sys.stdout, sys.stderr):
         if stream is not None:
             stream.flush()
     os.dup2(fd, 1)
     os.dup2(fd, 2)
     os.close(fd)
-    if sys.stdout is None:
-        sys.stdout = open(1, "w", encoding="utf-8", errors="replace", closefd=False)
-    if sys.stderr is None:
-        sys.stderr = open(2, "w", encoding="utf-8", errors="replace", closefd=False)
+    # Python's own writers were made for what was there at the start. On Windows
+    # that is a console, and they go on speaking to it as one: into a file, every
+    # word is then an error. So: new ones, for the log. (There may also have been
+    # none, in a program without a console.)
+    sys.stdout = open(1, "w", encoding="utf-8", errors="replace", buffering=1, closefd=False)
+    sys.stderr = open(2, "w", encoding="utf-8", errors="replace", buffering=1, closefd=False)
 
 
 def swap(tmp, path, must=True):

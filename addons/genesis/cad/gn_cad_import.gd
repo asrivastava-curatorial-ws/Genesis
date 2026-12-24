@@ -182,7 +182,7 @@ static func _pdf_page_by_engine(pdf: String, png: String, page: int, dpi: int) -
 	if FileAccess.file_exists(png):
 		DirAccess.remove_absolute(png)
 	var said: Array = []
-	GnPaths.run(python, ["-I", script, pdf, png, str(page), str(dpi)], said, true)
+	GnPaths.run(python, GnPaths.PYTHON + [script, pdf, png, str(page), str(dpi)], said, true)
 	DirAccess.remove_absolute(script)
 	if FileAccess.file_exists(png):
 		return ""
@@ -214,14 +214,44 @@ static func dwg_to_dxf(dwg: String, dxf: String) -> String:
 		return why if why != "" else "DWG needs the free ODA File Converter (%s). Install it, or save the drawing as DXF from your CAD program." % ODA_URL
 	if FileAccess.file_exists(dxf):
 		DirAccess.remove_absolute(dxf)
+	# Its Windows program knows only the letters of the system's code page: a
+	# drawing whose name or folder has others is read from a copy with a plain name.
+	var from := dwg
+	var to := dxf
+	var work := ""
+	if _other_letters(dwg + dxf):
+		work = _plain_folder().path_join("dwg_%d" % Time.get_ticks_usec())
+		DirAccess.make_dir_recursive_absolute(work)
+		from = work.path_join("drawing.dwg")
+		to = work.path_join("drawing.dxf")
+		DirAccess.copy_absolute(dwg, from)
 	var said: Array = []
-	var code := GnPaths.run(libre, ["-y", "-v0", "-o", dxf, dwg], said, true)
+	var code := GnPaths.run(libre, ["-y", "-v0", "-o", to, from], said, true)
+	if work != "":
+		if FileAccess.file_exists(to):
+			DirAccess.copy_absolute(to, dxf)
+		_remove_tree(work)
 	# (Its exit code also tells of small things it passed over: what counts is a drawing that can be read.)
 	if FileAccess.file_exists(dxf) and FileAccess.get_size(dxf) > 0 and str(GnDxf.read(dxf).error) == "":
 		return ""
 	if FileAccess.file_exists(dxf):
 		DirAccess.remove_absolute(dxf)
 	return "%s could not be read (LibreDWG, exit %d). Save it as DXF from your CAD program, or install the free ODA File Converter (%s), which reads more of the newest files." % [dwg.get_file(), code, ODA_URL]
+
+
+static func _other_letters(path: String) -> bool:
+	for i in path.length():
+		if path.unicode_at(i) > 126:
+			return true
+	return false
+
+
+## A folder of Oriel's whose path has plain letters only: its own, or, for a
+## Windows user whose name is written in others, the one all users share.
+static func _plain_folder() -> String:
+	var mine := OS.get_user_data_dir()
+	var shared := OS.get_environment("ProgramData").replace("\\", "/")
+	return shared.path_join("Oriel") if shared != "" and _other_letters(mine) else mine
 
 
 static func _dwg_by_oda(dwg: String, dxf: String) -> String:

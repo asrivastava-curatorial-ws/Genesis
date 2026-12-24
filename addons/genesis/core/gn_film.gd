@@ -321,7 +321,7 @@ static func encode(frames_dir: String, fps: int, out: String, film: Dictionary, 
 	for way in ways:
 		if FileAccess.file_exists(out):
 			DirAccess.remove_absolute(out)
-		var code := await GnFfmpeg.run(video_args(frames_dir + "/frame_%05d.png", fps, out, film, seconds, way), host,
+		var code := await GnFfmpeg.run(video_args(frames_dir.replace("%", "%%") + "/frame_%05d.png", fps, out, film, seconds, way), host,
 			func(done): if say.is_valid() and done > 0: say.call("Making the video: %d of %d frames" % [mini(done, total), total]))
 		if code == 0 and FileAccess.file_exists(out) and FileAccess.get_size(out) > 0:
 			return ""

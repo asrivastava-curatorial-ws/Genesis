@@ -131,7 +131,7 @@ static func check(host: Node, timed := false, progress := Callable(), eevee := f
 	f.store_string(FileAccess.get_file_as_string(SCRIPT))
 	f.close()
 	var result := dir.path_join("result.json")
-	var args := PackedStringArray(["-I", "-u", script, "--", result] if program.get_file().to_lower().begins_with("python")
+	var args := PackedStringArray(GnPaths.PYTHON + ["-u", script, "--", result] if program.get_file().to_lower().begins_with("python")
 		else ["-b", "--factory-startup", "--python", script, "--", result])
 	if timed:
 		args.append("--time")

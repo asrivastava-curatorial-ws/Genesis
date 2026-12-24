@@ -112,7 +112,7 @@ static func start(dir: String, https := false) -> Dictionary:
 	var port := _free_port(FIRST_SECURE_PORT if https else FIRST_PORT)
 	if port == 0:
 		return {"error": "No free port was found for the server.", "local": "", "urls": [], "port": 0, "https": https}
-	var args := PackedStringArray(["-u", script, "--port", str(port), "--dir", dir])
+	var args := PackedStringArray(["-X", "utf8", "-u", script, "--port", str(port), "--dir", dir])
 	if https:
 		var c := certificate()
 		if str(c.error) != "":

@@ -887,6 +887,9 @@ func _command_line() -> void:
 	if ck >= 0:
 		var SelfCheck = load("res://app/runtime/self_check.gd")
 		var rows: Array = await SelfCheck.run(self, func(r): if r.has("now"): print("Trying %s…" % r.name))
+		if not App.projects.is_open():
+			print("Trying a new picture…")
+			rows.append(await SelfCheck.picture(self))
 		var text: String = SelfCheck.report(rows)
 		print("\n%s\n" % text)
 		if ck + 1 < args.size() and not args[ck + 1].begins_with("--"):
