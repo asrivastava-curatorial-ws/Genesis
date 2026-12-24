@@ -145,12 +145,12 @@ static func _build(main: Node, out_dir: String) -> void:
 	err = GnImport.import_runtime(src.path_join("pavilion.glb"))
 	var pav := root.get_node_or_null("Pavilion")
 	_step("3", err == "" and pav != null, "Import an architectural model (GLB from an outside exporter) %s" % err)
-	# 3b, 3c. A .blend through Blender, and an FBX. Blender itself makes both
-	# from the same 2 m bench, so their sizes can be checked.
-	var blender := GnModelImport.find_blender()
-	if blender == "":
-		_step("3b", "Blender is not installed on this computer", "Import a .blend through Blender")
-		_step("3c", "Blender (which writes the FBX test file) is not installed on this computer", "Import an FBX model")
+	# 3b, 3c. A .blend and an FBX. Blender itself (the engine inside, or an
+	# installed one) makes both from the same 2 m bench, so their sizes can be checked.
+	var maker: Dictionary = GnBlender.engine()
+	if maker.kind == "":
+		_step("3b", "there is no engine here", "Import a .blend file")
+		_step("3c", "there is no engine here to write the test file", "Import an FBX model")
 	else:
 		var py := "\n".join(["import bpy", "bpy.ops.wm.read_factory_settings(use_empty=True)",
 			"bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0.25))",
@@ -159,14 +159,14 @@ static func _build(main: Node, out_dir: String) -> void:
 			"bpy.ops.wm.save_as_mainfile(filepath=r'%s')" % src.path_join("bench.blend"),
 			"bpy.ops.export_scene.fbx(filepath=r'%s')" % src.path_join("kiosk.fbx")])
 		var made := []
-		OS.execute(blender, ["-b", "--factory-startup", "--python-expr", py], made, true)
+		GnPaths.run(str(maker.path), GnPaths.PYTHON + ["-c", py] if maker.kind == "module" else ["-b", "--factory-startup", "--python-expr", py], made, true)
 		var blend_err: String = GnImport.import_runtime(src.path_join("bench.blend"))
 		var bench: Node3D = root.get_node_or_null("Bench")
 		if bench:
 			bench.position = Vector3(-7, 0, 6)
 		var bench_w := _width(bench)
 		_step("3b", blend_err == "" and bench != null and absf(bench_w - 2.0) < 0.05,
-			"Import a .blend through Blender (%s; the 2 m bench is %.2f m wide) %s" % [blender.get_file(), bench_w, blend_err])
+			"Import a .blend (through %s; the 2 m bench is %.2f m wide) %s" % [GnModelImport.find_blender().get_file() if GnModelImport.find_blender() != "" else maker.label, bench_w, blend_err])
 		var fbx_err: String = GnImport.import_runtime(src.path_join("kiosk.fbx"))
 		var kiosk: Node3D = root.get_node_or_null("Kiosk")
 		if kiosk:

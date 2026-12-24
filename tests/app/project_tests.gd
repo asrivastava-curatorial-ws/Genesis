@@ -565,16 +565,17 @@ func _models() -> void:
 	check(bad.error != "", "obj: a missing file gives a reason")
 	_write(src + "/empty.obj", "# nothing\n")
 	check(GnModelImport.convert_file(src + "/empty.obj", dir + "/assets").error.contains("no faces"), "obj: an empty file gives a reason")
-	# .blend (through Blender) and FBX (written by Blender), when Blender is here.
-	var blender := GnModelImport.find_blender()
-	if blender == "":
-		print("PROJECT_TEST note: Blender is not installed, so .blend and FBX are not checked")
+	# .blend, and FBX: both written here by Blender, the engine inside or an installed one.
+	var GnBlender = load("res://addons/genesis/core/gn_blender.gd")
+	var maker: Dictionary = GnBlender.engine(true)
+	if maker.kind == "":
+		print("PROJECT_TEST note: there is no engine (tools/build_engine.sh) and no Blender, so .blend and FBX are not checked")
 	else:
 		var py := "\n".join(["import bpy", "bpy.ops.wm.read_factory_settings(use_empty=True)",
 			"bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0.25))", "o = bpy.context.object", "o.scale = (2.0, 0.5, 0.5)",
 			"bpy.ops.wm.save_as_mainfile(filepath=r'%s')" % (src + "/bench.blend"),
 			"bpy.ops.export_scene.fbx(filepath=r'%s')" % (src + "/kiosk.fbx")])
-		OS.execute(blender, ["-b", "--factory-startup", "--python-expr", py], [], true)
+		GnPaths.run(str(maker.path), GnPaths.PYTHON + ["-c", py] if maker.kind == "module" else ["-b", "--factory-startup", "--python-expr", py], [], true)
 		for pair in [["bench.blend", "blend"], ["kiosk.fbx", "fbx"]]:
 			var rr := GnModelImport.convert_file(src + "/" + pair[0], dir + "/assets")
 			var w := -1.0
@@ -588,10 +589,14 @@ func _models() -> void:
 		DirAccess.copy_absolute(src + "/bench.blend", odd)
 		var ob := GnModelImport.convert_file(odd, dir + "/assets", {"name": "bench_odd"})
 		check(ob.error == "", "blend: a file called 'bench $1 \"copy\".blend' comes in %s" % ob.error)
+		# And one named in Kannada.
+		odd = src + "/ಬೆಂಚು.blend"
+		DirAccess.copy_absolute(src + "/bench.blend", odd)
+		ob = GnModelImport.convert_file(odd, dir + "/assets")
+		check(ob.error == "", "blend: and one called ಬೆಂಚು.blend %s" % ob.error)
 		# A Blender that fails (Ubuntu's, say, without numpy): the built-in
 		# engine reads the file instead.
-		var GnBlender = load("res://addons/genesis/core/gn_blender.gd")
-		if GnBlender.engine(true).kind != "module":
+		if maker.kind != "module":
 			print("PROJECT_TEST note: the built-in engine is not here, so falling back to it is not checked")
 		else:
 			GnHost.set_setting("blender_path", "/bin/false")
