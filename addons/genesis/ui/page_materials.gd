@@ -207,7 +207,8 @@ func _init() -> void:
 func refresh() -> void:
 	var picked := GnHost.selected_nodes()
 	var target: Node = picked[0] if not picked.is_empty() else null
-	var keep := _surfaces.get_selected_items()
+	# The same surface stays picked, unless something else has been selected.
+	var was := _surface()
 	_list = GnMaterials.surfaces(target)
 	_hint.visible = _list.is_empty()
 	_body.visible = not _list.is_empty()
@@ -215,7 +216,12 @@ func refresh() -> void:
 	for s in _list:
 		_surfaces.add_item(s.label)
 	if not _list.is_empty():
-		_surfaces.select(keep[0] if not keep.is_empty() and keep[0] < _list.size() else 0)
+		var again := 0
+		for i in _list.size():
+			if was and _list[i].mesh == was.mesh and _list[i].index == was.index:
+				again = i
+		_surfaces.select(again)
+		_surfaces.ensure_current_is_visible()
 	if _presets.item_count == 0:
 		_fill_presets()
 	_show_surface()
@@ -417,6 +423,9 @@ func _draw_layers() -> void:
 
 ## The surface that was clicked in the 3D view is the one this page changes.
 func pick_surface(shape: MeshInstance3D, surface: int) -> void:
+	# (The object it belongs to may have been selected by the same click, and not be listed yet.)
+	if not _list.any(func(s): return s.mesh == shape):
+		refresh()
 	for i in _list.size():
 		if _list[i].mesh == shape and _list[i].index == surface:
 			_surfaces.select(i)

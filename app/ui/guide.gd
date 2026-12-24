@@ -32,6 +32,7 @@ var holding := false:
 			_on_scene(null)
 
 var _wanted := false
+var _room := 0                     # 0 the whole list, 1 only the next step, 2 only its name
 var _rows := {}
 var _count: Label
 var _bar: ProgressBar
@@ -44,11 +45,7 @@ func _init() -> void:
 	theme_type_variation = &"Popover"
 	visible = false
 	custom_minimum_size.x = 330
-	set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	grow_vertical = Control.GROW_DIRECTION_BEGIN
-	offset_right = -12
-	offset_bottom = -12
+	minimum_size_changed.connect(_place, CONNECT_DEFERRED)
 	var room := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
 		room.add_theme_constant_override("margin_" + side, 8)
@@ -108,13 +105,13 @@ func _row(s: Array) -> Control:
 	how.text = s[2]
 	how.theme_type_variation = &"SmallLabel"
 	how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	how.custom_minimum_size.x = 260
+	how.custom_minimum_size.x = 240
 	var pad := MarginContainer.new()
 	pad.add_theme_constant_override("margin_left", 29)
 	pad.add_theme_constant_override("margin_bottom", 4)
 	pad.add_child(how)
 	col.add_child(pad)
-	_rows[s[0]] = {"mark": mark, "label": l, "go": go, "how": pad}
+	_rows[s[0]] = {"all": col, "mark": mark, "label": l, "go": go, "how": pad}
 	return col
 
 
@@ -126,11 +123,34 @@ func _ready() -> void:
 	var page: Control = ws.genesis_panel.page_named("Render")
 	page.rendered.connect(func(_path, _seconds): tick("render"))
 	_on_scene(null)
+	get_parent_control().resized.connect(func():
+		_make_room()
+		_place())
+	_make_room()
 	_show()
 	_wanted = not bool(App.settings.get_value("guide/hidden", false)) and not finished()
 	for tool in [App.modules.placer, App.modules.brush, App.modules.measure, App.modules.paths]:
 		tool.changed.connect(_step_aside)
 	_step_aside()
+
+
+# A small 3D view gets only the step that is next; a very low one, without how it is done.
+func _make_room() -> void:
+	var space := get_parent_control().size
+	if space.x <= 0.0:
+		return
+	var now := 0 if space.x >= 640.0 and space.y >= 460.0 else (1 if space.y >= 330.0 else 2)
+	if now != _room:
+		_room = now
+		_show()
+
+
+# In the lower right corner, no larger than its words.
+func _place() -> void:
+	if not is_inside_tree():
+		return
+	size = Vector2.ZERO            # (at least its smallest size, which is what it gets)
+	position = get_parent_control().size - size - Vector2(12, 12)
 
 
 # Out of the way while a tool has the mouse: a click meant for the scene must not land on the card.
@@ -206,12 +226,14 @@ func _show() -> void:
 		var now: bool = first == s[0]
 		row.mark.texture = GnIcons.tinted("success" if is_done else "dot", 18, P.GOOD if is_done else (P.BRAND_TEXT if now else P.OFF))
 		row.label.theme_type_variation = &"SectionLabel" if now else (&"MutedLabel" if is_done else &"")
-		row.how.visible = now
+		row.how.visible = now and _room < 2
+		row.all.visible = now or _room == 0
 		if row.go:
 			row.go.visible = not is_done
 	_count.text = "%d of %d  " % [STEPS.filter(func(s): return s[0] in d).size(), STEPS.size()]
 	_bar.value = STEPS.filter(func(s): return s[0] in d).size()
-	reset_size()
+	custom_minimum_size.x = 330 if _room == 0 else 300
+	_place()
 
 
 ## Opens what a step needs and lights up what to press.
