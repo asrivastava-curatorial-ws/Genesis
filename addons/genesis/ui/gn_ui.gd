@@ -18,12 +18,13 @@ static var _folds := {}
 
 ## A section of a page: a little space, then its name.
 static func heading(parent: Control, text: String) -> Label:
+	var l := Label.new()
 	if parent.get_child_count() > 0:
 		var gap := Control.new()
 		gap.custom_minimum_size.y = 8
 		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		parent.add_child(gap)
-	var l := Label.new()
+		l.visibility_changed.connect(func(): gap.visible = l.visible)
 	l.text = text
 	l.theme_type_variation = &"SectionLabel"
 	parent.add_child(l)

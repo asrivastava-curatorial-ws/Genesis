@@ -320,6 +320,16 @@ static func _inputs(t: Theme) -> void:
 	t.set_constant("field_and_buttons_separation", "SpinBox", 0)
 	t.set_constant("buttons_vertical_separation", "SpinBox", 0)
 	t.set_constant("set_min_buttons_width_from_icons", "SpinBox", 1)
+	# Without the chevrons, where three stand side by side.
+	_kind(t, "PlainSpin", "SpinBox")
+	var none := ImageTexture.create_from_image(Image.create_empty(1, 1, false, Image.FORMAT_RGBA8))
+	for k in ["up", "up_hover", "up_pressed", "up_disabled", "down", "down_hover", "down_pressed", "down_disabled", "updown"]:
+		t.set_icon(k, "PlainSpin", none)
+	for k in ["up_background", "down_background", "up_background_disabled", "down_background_disabled",
+			"up_background_hovered", "down_background_hovered", "up_background_pressed", "down_background_pressed"]:
+		t.set_stylebox(k, "PlainSpin", empty())
+	t.set_constant("buttons_width", "PlainSpin", 0)
+	t.set_constant("set_min_buttons_width_from_icons", "PlainSpin", 0)
 
 
 # Tick boxes, radio buttons and switches, drawn for this theme.
@@ -764,6 +774,7 @@ static func _panel_kinds(t: Theme) -> void:
 			["Segment", box(P.FIELD, P.LINE, 1, 9, 3, 3)],
 			["Overlay", box(P.VEIL, P.LINE, 1, 11, 6, 5)],
 			["Notice", box(P.BRAND_TINT, P.BRAND, 1, 10, 14, 12)],
+			["Popover", box(P.PANEL, P.LINE_STRONG, 1, 13, 8, 8)],
 		]:
 		_kind(t, spec[0], "PanelContainer")
 		t.set_stylebox("panel", spec[0], spec[1])
@@ -774,6 +785,10 @@ static func _panel_kinds(t: Theme) -> void:
 	floating.shadow_color = Color(P.SHADOW, 0.28)
 	floating.shadow_size = 5
 	floating.shadow_offset = Vector2(0, 2)
+	var popover := t.get_stylebox("panel", "Popover") as StyleBoxFlat
+	popover.shadow_color = P.SHADOW
+	popover.shadow_size = 24
+	popover.shadow_offset = Vector2(0, 8)
 	# A key on the keyboard: a small raised cap.
 	_kind(t, "Kbd", "PanelContainer")
 	var kbd := box(P.RAISED, P.LINE_STRONG, 1, 5, 7, 2)

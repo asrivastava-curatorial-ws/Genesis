@@ -16,6 +16,7 @@ const NodeKinds := preload("res://app/ui/node_kinds.gd")
 const GnLightUnits := preload("res://addons/genesis/core/gn_light_units.gd")
 const GnPathField := preload("res://addons/genesis/ui/gn_path_field.gd")
 const P := preload("res://addons/genesis/ui/gn_palette.gd")
+const TransformGizmo := preload("res://app/runtime/transform_gizmo.gd")
 
 ## Built-in properties shown per kind of node, in this order.
 const SECTIONS := [
@@ -285,9 +286,8 @@ func _section(text: String) -> void:
 	_headings.append(text)
 
 
-## `label_width`: 136 holds the longest plain label ("Bottom splay (°)");
-## rows of two or three numbers have short labels and need the room.
-func _row(label: String, editor: Control, label_width := 136) -> void:
+## `label_width`: 128 holds the longest plain label ("Bottom splay (°)").
+func _row(label: String, editor: Control, label_width := 128) -> void:
 	var row := HBoxContainer.new()
 	var l := Label.new()
 	l.text = label
@@ -542,14 +542,30 @@ func _colour(prop: String, label: String) -> void:
 	_row(label, cp)
 
 
+# Two or three numbers side by side under their name, each after its letter;
+# dragging a letter sideways changes its number.
 func _vector(prop: String, label: String) -> void:
 	var value: Variant = target.get(prop)
 	var n := 2 if (value is Vector2 or value is Vector2i) else 3
 	var integer := value is Vector2i or value is Vector3i
 	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
 	var spins: Array[SpinBox] = []
 	for i in n:
+		var pair := HBoxContainer.new()
+		pair.add_theme_constant_override("separation", 5)
+		pair.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(pair)
+		var letter := Label.new()
+		letter.text = "XYZ"[i]
+		letter.theme_type_variation = &"ValueLabel"
+		letter.add_theme_color_override("font_color", TransformGizmo.AXIS_COLOURS[i].lightened(0.25) if P.dark else TransformGizmo.AXIS_COLOURS[i].darkened(0.35))
+		letter.mouse_filter = Control.MOUSE_FILTER_STOP
+		letter.mouse_default_cursor_shape = Control.CURSOR_HSIZE
+		letter.tooltip_text = "Drag sideways to change it"
+		pair.add_child(letter)
 		var sb := SpinBox.new()
+		sb.theme_type_variation = &"PlainSpin"
 		sb.allow_greater = true
 		sb.allow_lesser = true
 		sb.min_value = -1e6
@@ -557,9 +573,12 @@ func _vector(prop: String, label: String) -> void:
 		sb.step = 1.0 if integer else 0.01
 		sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sb.custom_minimum_size = Vector2(56, 0)
-		sb.tooltip_text = "XYZ"[i]
-		row.add_child(sb)
+		pair.add_child(sb)
 		spins.append(sb)
+		var per_pixel := 1.0 if integer else ({"rotation_degrees": 0.5, "scale": 0.005}.get(prop, 0.02) as float)
+		letter.gui_input.connect(func(e: InputEvent):
+			if e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
+				sb.value += e.relative.x * per_pixel * (0.1 if e.shift_pressed else 1.0))
 	for i in n:
 		spins[i].value_changed.connect(func(_v):
 			var v: Variant = target.get(prop)
@@ -570,7 +589,14 @@ func _vector(prop: String, label: String) -> void:
 		for i in n:
 			spins[i].set_value_no_signal(float(v[i]))
 	_editors[prop].call()
-	_row(label, row, 100)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 3)
+	var l := Label.new()
+	l.text = label
+	l.theme_type_variation = &"NoteLabel"
+	col.add_child(l)
+	col.add_child(row)
+	(_current if _current else _box).add_child(col)
 
 
 func _readonly(prop: String, label: String) -> void:

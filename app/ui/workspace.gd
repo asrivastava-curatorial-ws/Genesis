@@ -50,7 +50,7 @@ const MENUS := [
 const GAP := 6
 ## How far each divider starts from where the panels' smallest sizes would put it.
 const DEFAULT_PAGES_OFFSET := 24
-const DEFAULT_PANEL_OFFSET := -36
+const DEFAULT_PANEL_OFFSET := -14
 const DEFAULT_TRAY_OFFSET := -44
 const TRAY_HEIGHT := 176
 ## Less room than this for the 3D view, and the tray makes way for the timeline or the console.
@@ -538,7 +538,7 @@ func _build_body() -> void:
 	# What is in the scene, and what is selected.
 	_right_split = VSplitContainer.new()
 	_right_split.name = "RightColumn"
-	_right_split.custom_minimum_size = Vector2(252, 0)
+	_right_split.custom_minimum_size = Vector2(296, 0)
 	_hsplit.add_child(_right_split)
 	_right = _right_split
 	for part in [SceneTreePanel, InspectorPanel]:

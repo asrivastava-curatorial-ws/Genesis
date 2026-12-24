@@ -700,14 +700,18 @@ func _draw_overlay() -> void:
 		return
 	var root := _attached
 	for n in GnHost.selected_nodes():
-		if n is Node3D and root.is_ancestor_of(n):
-			_draw_box(bounds_of([n]), SELECTION_COLOUR)
+		# (Not round what the view is inside of: the saved view it looks through, the room it is in.)
+		if n is Node3D and root.is_ancestor_of(n) and not _is_eye(n):
+			var box := bounds_of([n])
+			if not box.has_point(camera.global_position):
+				_draw_box(box, SELECTION_COLOUR)
 	if not _paint_on.is_empty() and is_instance_valid(_paint_on.shape):
 		_draw_box(bounds_of([_paint_on.shape]), P.BRAND)
 		_pill(_mouse + Vector2(18, -16), "Put it on %s" % (_paint_on.node as Node).name, INK, 14)
 	_draw_markers(root)
 	App.modules.paths.draw(_overlay, camera, root)
-	gizmo.draw(_overlay, camera)
+	if not (GnHost.selected_nodes().size() == 1 and _is_eye(GnHost.selected_nodes()[0])):
+		gizmo.draw(_overlay, camera)
 	if _drag == "box":
 		var r := Rect2(_press_at, _mouse - _press_at).abs()
 		_overlay.draw_rect(r, Color(0.4, 0.65, 1.0, 0.15))
@@ -774,12 +778,17 @@ func _draw_box(box: AABB, colour: Color) -> void:
 		_overlay.draw_line(camera.unproject_position(c[e[0]]), camera.unproject_position(c[e[1]]), colour, 1.5, true)
 
 
+# Whether `n` is the saved view the 3D view is looking through just now.
+func _is_eye(n: Node) -> bool:
+	return n is Camera3D and (n as Camera3D).global_position.distance_to(camera.global_position) < 0.05
+
+
 # Cameras, lights and empty groups have no surface to click; they get a marker.
 func _draw_markers(root: Node) -> void:
 	for n in root.find_children("*", "Node3D", true, false):
 		if not (n is Camera3D or n is Light3D or Picker._is_empty_group(n)) or not n.is_visible_in_tree():
 			continue
-		if n is DirectionalLight3D or camera.is_position_behind(n.global_position):
+		if n is DirectionalLight3D or camera.is_position_behind(n.global_position) or _is_eye(n):
 			continue
 		var p := camera.unproject_position(n.global_position)
 		var col := SELECTION_COLOUR if GnHost.selection().contains(n) else Color(0.85, 0.9, 1.0, 0.8)

@@ -14,9 +14,9 @@ const P := preload("res://addons/genesis/ui/gn_palette.gd")
 
 ## What the choices are: words, what they are for, icon, renderer, quality, size.
 const CHOICES := [
-	["Quick look", "What the 3D view shows, in seconds", "zap", "godot", 16, "1920 × 1080 (HD)"],
-	["Presentation", "Photoreal, for a screen or a slide", "page_look", "cycles", "Good", "1920 × 1080 (HD)"],
-	["Print", "Photoreal and clean, in 4K for paper", "image", "cycles", "High", "3840 × 2160 (4K)"],
+	["Quick look", "As the 3D view shows it", "zap", "godot", 16, "1920 × 1080 (HD)"],
+	["Presentation", "Photoreal, for a screen", "page_look", "cycles", "Good", "1920 × 1080 (HD)"],
+	["Print", "Photoreal, in 4K for paper", "image", "cycles", "High", "3840 × 2160 (4K)"],
 ]
 
 ## "All the settings" was pressed.
@@ -31,6 +31,7 @@ var _times: Array[Label] = []
 func _init() -> void:
 	name = "RenderMenu"
 	transparent_bg = true
+	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 
 
 ## Opens under `button`, its right edges lined up.
@@ -38,9 +39,8 @@ func open_under(button: Control) -> void:
 	_build()
 	var r := button.get_global_rect()
 	var w := get_contents_minimum_size()
-	var scale := button.get_window().content_scale_factor
-	popup(Rect2i(Vector2i(Vector2(r.end.x - w.x - 12, r.end.y + 10) * 1.0), Vector2i.ZERO))
-	position = Vector2i(int(r.end.x * 1.0) - size.x, int(r.end.y) + 10) if scale > 0.0 else position
+	popup(Rect2i(Vector2i(Vector2(r.end.x - w.x, r.end.y + 10)), Vector2i.ZERO))
+	position = Vector2i(int(r.end.x) - size.x, int(r.end.y) + 10)
 
 
 func _build() -> void:
@@ -51,7 +51,10 @@ func _build() -> void:
 	for side in ["left", "right", "top", "bottom"]:
 		room.add_theme_constant_override("margin_" + side, 8)
 	room.add_child(col)
-	add_child(room)
+	var card := PanelContainer.new()
+	card.theme_type_variation = &"Popover"
+	card.add_child(room)
+	add_child(card)
 	var head := Label.new()
 	head.text = "Render what the 3D view shows"
 	head.theme_type_variation = &"SectionLabel"

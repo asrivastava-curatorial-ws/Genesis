@@ -30,14 +30,14 @@ var panel: Control                 # the pages (GnPanel)
 var show_page := Callable()        # opens a page by its name, wherever it is
 
 var _field: LineEdit
-var _list: ItemList
+var _list: Tree
 var _all: Array = []               # {"text", "sub", "icon", "words", "do"}
 var _shown: Array = []
 
 
 func _init() -> void:
 	name = "Search"
-	theme_type_variation = &"Overlay"
+	theme_type_variation = &"Popover"
 	visible = false
 	custom_minimum_size = Vector2(580, 0)
 	var col := VBoxContainer.new()
@@ -55,11 +55,15 @@ func _init() -> void:
 	_field.gui_input.connect(_on_key)
 	_field.focus_exited.connect(func(): close.call_deferred())
 	col.add_child(_field)
-	_list = ItemList.new()
+	_list = Tree.new()
 	_list.custom_minimum_size.y = 372
 	_list.focus_mode = Control.FOCUS_NONE
-	_list.fixed_icon_size = Vector2i(18, 18)
-	_list.item_clicked.connect(func(i, _at, button): if button == MOUSE_BUTTON_LEFT: _run(i))
+	_list.columns = 2
+	_list.hide_root = true
+	_list.select_mode = Tree.SELECT_ROW
+	_list.set_column_expand_ratio(0, 3)
+	_list.set_column_expand_ratio(1, 2)
+	_list.item_mouse_selected.connect(func(_at, button): if button == MOUSE_BUTTON_LEFT: _run(_index()))
 	col.add_child(_list)
 
 
@@ -82,14 +86,11 @@ func close() -> void:
 func _on_key(e: InputEvent) -> void:
 	if not e is InputEventKey or not e.pressed:
 		return
-	var at: PackedInt32Array = _list.get_selected_items()
-	var i := at[0] if not at.is_empty() else -1
+	var i := _index()
 	match e.keycode:
 		KEY_DOWN, KEY_UP:
-			if _list.item_count > 0:
-				i = wrapi(i + (1 if e.keycode == KEY_DOWN else -1), 0, _list.item_count)
-				_list.select(i)
-				_list.ensure_current_is_visible()
+			if not _shown.is_empty():
+				_pick(wrapi(i + (1 if e.keycode == KEY_DOWN else -1), 0, _shown.size()))
 			accept_event()
 		KEY_ENTER, KEY_KP_ENTER:
 			if i >= 0:
@@ -98,6 +99,19 @@ func _on_key(e: InputEvent) -> void:
 		KEY_ESCAPE:
 			close()
 			accept_event()
+
+
+# The row that is picked, or -1.
+func _index() -> int:
+	var item := _list.get_selected()
+	return item.get_index() if item else -1
+
+
+func _pick(i: int) -> void:
+	var item := _list.get_root().get_child(i) if _list.get_root() and i < _list.get_root().get_child_count() else null
+	if item:
+		item.select(0)
+		_list.scroll_to_item(item)
 
 
 func _run(i: int) -> void:
@@ -231,12 +245,17 @@ func _filter() -> void:
 	found.sort_custom(func(x, y): return x[0] > y[0])
 	_shown = found.slice(0, MOST).map(func(f): return f[1])
 	_list.clear()
+	var top := _list.create_item()
 	for a in _shown:
-		var i := _list.add_item("%s   ·   %s" % [a.text, a.sub] if a.sub != "" else a.text, GnIcons.get_icon(a.icon, 18))
-		_list.set_item_icon_modulate(i, P.of_kind(a.icon))
-	if _list.item_count > 0:
-		_list.select(0)
-		_list.ensure_current_is_visible()
+		var item := _list.create_item(top)
+		item.set_text(0, a.text)
+		item.set_icon(0, GnIcons.get_icon(a.icon, 18))
+		item.set_icon_modulate(0, P.of_kind(a.icon))
+		item.set_text(1, a.sub)
+		item.set_custom_color(1, P.DIM)
+		item.set_text_alignment(1, HORIZONTAL_ALIGNMENT_RIGHT)
+	if not _shown.is_empty():
+		_pick(0)
 
 
 # How well an entry answers what was typed: 0 is not at all. Before anything is typed, the pages.
