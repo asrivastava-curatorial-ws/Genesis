@@ -1,50 +1,62 @@
 # Building from source
 
-Needs Godot 4.7.2 and its export templates.
+Everything is made on Linux (Ubuntu 24.04 here), the Windows installer too.
+
+## What you need
 
 ```bash
-# Godot 4.7.2 (Linux) and its export templates
-curl -L -o godot.zip https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip
+sudo apt install curl unzip zip python3 python3-pil librsvg2-bin nsis gcc make pandoc xvfb
+curl -LsSf https://astral.sh/uv/install.sh | sh        # uv fetches Python and Blender's module
+
+# Godot 4.7.2 and its export templates
+curl -L -o godot.zip https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip
 unzip godot.zip -d ~/tools/godot
-curl -L -o templates.tpz https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz
+curl -L -o templates.tpz https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz
 mkdir -p ~/.local/share/godot/export_templates/4.7.2.stable
 unzip -j templates.tpz 'templates/*' -d ~/.local/share/godot/export_templates/4.7.2.stable
 echo "GODOT=$HOME/tools/godot/Godot_v4.7.2-stable_linux.x86_64" | tee tests/local.env
-
-# optional: the downloaded library (skies, scanned materials, 54 plant species; needs the internet)
-python3 tools/setup.py
-# without the internet the build still draws the eight material presets itself
-# (tools/make_materials.gd); python3 tools/setup.py --offline does only that
-
-# run from source
-$HOME/tools/godot/Godot_v4.7.2-stable_linux.x86_64 --path .
-
-# tests (headless, no GPU needed); GENESIS_PLUGIN_PROJECT=<a plugin project> adds
-# bringing in a real plugin project (for example a clone of the original repository)
-bash tests/run_app_tests.sh
-
-# builds (Linux is smoke-tested automatically)
-bash tools/build_standalone.sh linux windows
-
-# the whole release zip (both platforms), or Linux only
-python3 tools/build_release.py
-python3 tools/build_release.py --platforms linux
 ```
 
-The Linux AppImage (the program, the manual and the three demos in one file):
+## Run it and test it
 
 ```bash
-wget https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
-wget https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64
-chmod +x appimagetool-x86_64.AppImage
-bash tools/fetch_demo_assets.sh          # the Interiors demo's rooms, skies and surfaces (needs curl, node, npm, python3 with Pillow)
-ORIEL_DEMO_ROOMS=$PWD/genesis_data/external/demo_rooms build/linux/Oriel.x86_64 -- --make-demos ~/genesis-demos
-python3 tools/build_manual.py
-bash tools/build_appimage.sh appimagetool-x86_64.AppImage runtime-x86_64 ~/genesis-demos
+$HOME/tools/godot/Godot_v4.7.2-stable_linux.x86_64 --path . --import     # once
+$HOME/tools/godot/Godot_v4.7.2-stable_linux.x86_64 --path .
+bash tests/run_app_tests.sh        # every suite without a display, about 7 minutes
 ```
 
-It writes `build/Oriel-<version>-x86_64.AppImage` and its `.sha256`. It needs `rsvg-convert` (`sudo apt install librsvg2-bin`) for the icon.
+## The parts
 
-The interface icons are generated from Lucide's SVGs (`npm pack lucide-static@1.67.0`, unpacked) with `python3 tools/make_icons.py package`. A picture of every page and dialog, for checking the look: `Oriel -- --ui-tour "<project folder>" <out folder>` (needs a display).
+```bash
+bash tools/build_engine.sh linux          # build/engine: Blender 5.2 LTS as a module, with its own Python
+bash tools/build_engine.sh windows        # build/engine-windows
+bash tools/build_tools.sh linux           # build/tools: FFmpeg, Real-ESRGAN, LibreDWG (built from its source)
+bash tools/build_tools.sh windows         # build/tools-windows
+bash tools/fetch_demo_assets.sh           # the Interiors demo's rooms, skies and surfaces (needs node, npm)
+bash tools/build_standalone.sh linux windows    # build/linux, build/windows; the Linux one tests itself
+ORIEL_DEMO_ROOMS=$PWD/genesis_data/external/demo_rooms build/linux/Oriel.x86_64 -- --make-demos ~/oriel-demos
+python3 tools/build_manual.py             # build/manual: the manual as one page
+```
 
-The editor plugin still works: open the folder in the Godot 4.7.2 editor and Oriel appears as a dock, as before. Its own tests: `bash tests/run_all.sh` (needs a GPU).
+Every download is checked against a fingerprint. `DOWNLOADS=<folder>` keeps them between builds.
+
+## The packages
+
+```bash
+bash tools/build_appimage.sh ~/oriel-demos             # build/Oriel-<version>-x86_64.AppImage
+bash tools/build_deb.sh ~/oriel-demos                  # build/oriel_<version>_amd64.deb
+bash tools/build_windows_installer.sh ~/oriel-demos    # build/Oriel-<version>-windows-x64-setup.exe
+```
+
+Each wraps the same folder, which `tools/lay_out.sh` puts together, and writes its `.sha256`. `.github/workflows/packages.yml` installs all three on GitHub's Windows and Ubuntu computers when a release is published, and runs the self-test and a check of everything inside.
+
+The version is `VERSION` in `app/core/app.gd`; `export_presets.cfg` has it once more as four numbers, for Windows.
+
+## Smaller things
+
+- The icons are Lucide's: `npm pack lucide-static@1.67.0`, unpacked, then `python3 tools/make_icons.py package`.
+- A picture of every page and dialog: `Oriel -- --ui-tour "<project folder>" <out folder>` (needs a display; `--only pages,dialogs` for some).
+- A check of everything that comes along: `Oriel -- --check report.txt`.
+- The viewer of web walkthroughs is kept built in the repository; `bash tools/build_web_viewer.sh` builds it again (node, npm).
+- The older downloaded library (54 plant species, scanned materials): `python3 tools/setup.py`, then build again.
+- The Godot editor plugin still works: open the folder in the Godot 4.7.2 editor. Its tests: `bash tests/run_all.sh` (needs a graphics card).

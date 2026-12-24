@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Download Oriel's starter pack of free assets into your library, from a terminal.
+"""Download Oriel's library of free assets, from a terminal: the same as
+Tools > Asset Library in the program.
 
     python3 oriel_assets.py                      the standard pack (about 700 MB)
     python3 oriel_assets.py --size small         about 150 MB; or --size large, about 2.5 GB
+    python3 oriel_assets.py --size everything    all of Poly Haven and ambientCG: 20 GB or more, for a night
     python3 oriel_assets.py --only skies,materials
     python3 oriel_assets.py --list               show what would be downloaded, download nothing
     python3 oriel_assets.py --dest /some/folder  another library folder
@@ -14,7 +16,7 @@ What it gets: skies, materials and models from Poly Haven (CC0, powered by
 Poly Haven) and ambientCG (CC0), chosen in addons/genesis/data/starter_pack.json:
 favourites first, then each source's most downloaded in the useful categories.
 BlendKit's assets need its Client and a login, so they are downloaded inside
-Oriel (Online page), not here.
+Oriel (Objects > Get more), not here.
 
 Safe to stop (Ctrl+C) and run again: every file is written as .part and only
 kept once whole and matching the checksum the source publishes; a stopped file
@@ -22,7 +24,7 @@ carries on where it stopped; a server that says "too many requests" is waited
 for as long as it asks; nothing already here is downloaded again. What was
 downloaded is recorded in <library>/online/manifest.json (written atomically,
 the previous one kept as manifest.json.bak). Oriel turns the downloaded
-materials and models into library items the next time its Online page opens.
+materials and models into library items the next time that page opens.
 
 Standard library only; Python 3.8 or newer; Linux, Windows and macOS.
 Part of Oriel, MIT licence.
@@ -41,7 +43,7 @@ import zipfile
 
 UA = "Oriel/1.0 asset script (open-source visualisation; +https://github.com/Utopian-Academy/Genesis)"
 PH_API = os.environ.get("ORIEL_POLYHAVEN_API", "https://api.polyhaven.com")
-ACG_API = "https://ambientcg.com/api/v3/assets"
+ACG_API = os.environ.get("ORIEL_AMBIENTCG_API", "https://ambientcg.com/api/v3/assets")
 ACG_GET = "https://ambientcg.com/get?file=%s_%s-%s.zip"
 PH_CATEGORY = {"furniture": "furniture", "seating": "furniture", "table": "furniture", "plants": "plants",
                "nature": "plants", "trees": "trees", "vehicle": "vehicles", "lighting": "lighting",
@@ -334,9 +336,38 @@ def get_acg(item, res, lib):
     return {"maps": maps, "tile": 2.0, "files": list(maps.values())}, "downloaded"
 
 
+def everything(kinds):
+    """All there is, after the favourites: every model, material and sky, at the size that suits a screen."""
+    out = []
+    for kind, res in (("models", "1k"), ("materials", "1k"), ("skies", "2k")):
+        if kinds and kind not in kinds:
+            continue
+        try:
+            out += [(i, res) for i in ph_plan({"kind": kind, "count": {"all": 1000000}}, "all")]
+        except Exception as e:
+            say("Could not list Poly Haven's %s: %s" % (kind, e))
+        if kind != "materials":
+            continue
+        try:
+            seen, at = set(), 0
+            while True:
+                data = get_json("%s?type=material&limit=100&sort=popular&include=title&offset=%d" % (ACG_API, at), tries=3)
+                ids = [a["id"] for a in (data.get("assets") or data.get("foundAssets") or []) if a.get("id")] if isinstance(data, dict) else []
+                fresh = [i for i in ids if i not in seen]
+                if not fresh:
+                    break
+                seen.update(fresh)
+                out += [({"source": "ambientcg", "id": i, "kind": "materials", "name": i, "author": "ambientCG",
+                          "page": "https://ambientcg.com/view?id=" + i}, "1k") for i in fresh]
+                at += 100
+        except Exception as e:
+            say("Could not list ambientCG's materials: %s" % e)
+    return out
+
+
 def main():
-    ap = argparse.ArgumentParser(description="Download Oriel's starter pack of free assets.")
-    ap.add_argument("--size", choices=["small", "standard", "large"], default="standard")
+    ap = argparse.ArgumentParser(description="Download Oriel's library of free assets.")
+    ap.add_argument("--size", choices=["small", "standard", "large", "everything"], default="standard")
     ap.add_argument("--only", default="", help="kinds to get: skies,materials,models")
     ap.add_argument("--dest", default="", help="the library folder (default: Oriel's own)")
     ap.add_argument("--list", action="store_true", help="show the plan, download nothing")
@@ -346,18 +377,22 @@ def main():
     pack = find_pack()
     man = Manifest(lib)
     plan = []
+    size = "standard" if a.size == "everything" else a.size
     for g in pack.get("groups", []):
         if g.get("requires") == "login" or (only and g["kind"] not in only):
             continue
-        if int(g.get("count", {}).get(a.size, 0)) <= 0:
+        if int(g.get("count", {}).get(size, 0)) <= 0:
             continue
-        res = g.get("resolution", {}).get(a.size, "2k")
+        res = g.get("resolution", {}).get(size, "2k")
         try:
-            items = ph_plan(g, a.size) if g["source"] == "polyhaven" else acg_plan(g, a.size)
+            items = ph_plan(g, size) if g["source"] == "polyhaven" else acg_plan(g, size)
         except Exception as e:
             say("Could not plan %s %s: %s" % (g["source"], g["kind"], e))
             continue
         plan += [(it, res) for it in items]
+    if a.size == "everything":
+        have = set((i["source"], i["id"]) for i, _ in plan)
+        plan += [(i, res) for i, res in everything(only) if (i["source"], i["id"]) not in have]
     say("Library: %s" % lib)
     say("Plan: %d assets (%s pack). Already here: %d." % (len(plan), a.size, sum(man.done(i["source"], i["id"]) for i, _ in plan)))
     if a.list:
@@ -396,7 +431,7 @@ def main():
     say("Done: %d of %d assets are in %s." % (sum(man.done(i["source"], i["id"]) for i, _ in plan), len(plan), lib))
     if failed:
         say("Not downloaded (run again to retry):\n  " + "\n  ".join(failed))
-    say("Open Oriel's Online page to add the new materials and models to the library. "
+    say("Open Objects > Get more in Oriel to add the new materials and models to the library. "
         "Poly Haven assets: powered by Poly Haven (CC0). ambientCG: CC0.")
     return 0 if not failed else 1
 

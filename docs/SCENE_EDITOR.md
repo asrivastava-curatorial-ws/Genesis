@@ -4,12 +4,14 @@
 
 | Do | Mouse | Laptop |
 |---|---|---|
-| Orbit | middle-drag | Alt + left-drag |
-| Pan | Shift + middle-drag | Alt + Shift + left-drag |
-| Zoom | wheel | wheel / two fingers |
-| Look around | right-drag; while held, W A S D move, Q E go down/up, Shift faster | |
+| Look around | right-drag; while held, W A S D walk, Q E go down and up, Shift faster | |
+| Circle round | middle-drag | Alt + left-drag |
+| Slide sideways | Shift + middle-drag | Alt + Shift + left-drag |
+| Nearer, further | wheel | wheel / two fingers |
 
 F frames the selection, Home everything. Numpad 7 / 1 / 3 look from above, the front and the right; Numpad 5 switches perspective and orthographic; Numpad 0 looks through the selected camera.
+
+The tools float over the view: select, move, turn, resize; snap, local handles, the grid, frame; add. *Fast* and *Photoreal* (F10) say how it is drawn. The grid fades away by itself in photoreal, and shows while something is being moved. **Tab** hides everything but the view, and brings it back.
 
 ## Selecting
 
@@ -21,7 +23,7 @@ Q select, W move, E turn, R resize. Drag an arrow to move along it, a coloured s
 
 ## The scene tree
 
-Every object you placed, in groups as you arranged them, each with an icon for its kind (a building, a tree, a person, a light, a camera...). The insides of imported models and Oriel set pieces are not listed; they are edited as one object. The eye at the end of a row shows or hides the object; the padlock locks it, so a click in the 3D view goes through it. *Search by name* narrows the list; the number at the top is how many objects there are. Double-click (or F2) renames. Drag to reorder or to put one object inside another (it stays where it is in the world). Right-click: duplicate, delete, group, ungroup, show/hide, lock, frame.
+*In the scene*, top right: every object you placed, in groups as you arranged them, each with an icon in the colour of its kind (buildings blue, plants green, lights amber, views purple). The insides of imported models and Oriel set pieces are not listed; they are edited as one object. The eye at the end of a row shows or hides the object; the padlock locks it, so a click in the 3D view goes through it. *Search by name* narrows the list; the number at the top is how many objects there are. Double-click (or F2) renames. Drag to reorder or to put one object inside another (it stays where it is in the world). Right-click: duplicate, delete, group, ungroup, show/hide, lock, frame.
 
 ## Properties
 

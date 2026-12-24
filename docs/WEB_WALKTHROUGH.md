@@ -6,7 +6,7 @@ The page it makes is yours: plain files, no account, no service behind it. Put t
 
 ## Making one
 
-*Web* page, in the panel on the left (after *Movie*).
+*Share > Walkthrough*.
 
 | Setting | What it does |
 |---|---|
@@ -17,15 +17,15 @@ The page it makes is yours: plain files, no account, no service behind it. Put t
 | A plan in the corner | A small plan from above with the visitor on it; a click on it goes there. |
 | Measuring | Visitors can measure between two points. |
 | VR button | Shown wherever a headset is found. |
-| The eye adjusts to the light | As a camera on automatic: brighter on stepping into a room, held back in full sun, within limits round the exposure set under *Environment*. |
+| The eye adjusts to the light | As a camera on automatic: brighter on stepping into a room, held back in full sun, within limits round the brightness set under *Light*. |
 | Start with the tour / Tour when left alone | The walkthrough goes from camera to camera by itself: from the start, or after so many seconds without a touch (for a screen in a gallery). |
 
-**Write the web walkthrough** puts it in the project's `web` folder, in a folder named after the title. Every saved camera becomes a *view* the visitor can go to; add cameras where you want people to stand (*Cameras*).
+**Write the web walkthrough** puts it in the project's `web` folder, in a folder named after the title. Every saved camera becomes a *view* the visitor can go to; save views where you want people to stand (*Photo > Views*).
 
 From a terminal, without the window (for a build server, or many scenes at once):
 
 ```bash
-./Oriel-1.0.0-rc6-x86_64.AppImage -- --write-web "$HOME/Oriel Projects/My house" --scene main --light draft --to ~/walkthroughs/my-house
+oriel -- --write-web "$HOME/Oriel Projects/My house" --scene main --light draft --to ~/walkthroughs/my-house
 ```
 
 `--light` is `as-it-is`, `draft`, `good` or `high` (the scene's own setting when left out); `--to` is the project's `web/` folder when left out. It prints a line for each stage and `ORIEL_WEB RESULT PASS` at the end.
@@ -80,7 +80,7 @@ The visitor is a body 0.5 m across: walls stop them, stairs carry them up, and f
 
 ## Things a visitor can open and change
 
-All set on the *Web* page; none of it changes renders or films.
+All set under *Share > Walkthrough*; none of it changes renders or films.
 
 - **Hotspots.** *Add a hotspot in front of the view* puts a blue ball in the scene (seen only in the editor). Give it a title, a note, a picture or a film, a web address, or a camera to jump to. In the walkthrough it is a marker that opens a panel; in a headset, a small light to point at.
 - **Materials to choose from.** Select a surface, give it a material, *Keep its material as a choice*; then another material, and again. The visitor clicks the surface (or opens *Options*) and picks: the floor in oak, in terrazzo, in stone. In a headset the trigger on a wall or a piece of furniture with choices shows its next material; on a floor the trigger is for jumping, so a floor's material is chosen on the page.

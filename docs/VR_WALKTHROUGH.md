@@ -5,7 +5,7 @@ Two ways to stand inside the design, both under *View*:
 - **Walk Through on This Screen** (F9): a second window, at eye height, with the keyboard and mouse.
 - **Walk Through on a Headset (VR)** (Shift+F9): the same, on a virtual reality headset, through OpenXR.
 
-Either one saves the project and opens it in a window of its own; the editor stays open beside it. The walk starts at the selected camera if one is selected, otherwise at the first saved camera, or at the middle of the scene when there are no cameras.
+Either one saves the project and opens it in a window of its own; the editor stays open beside it. The walk starts at the selected camera if one is selected, otherwise at the first saved view, or at the middle of the scene when there are none.
 
 **For a client, without Oriel:** a web walkthrough opens from a link, in any browser and in a headset's own browser (a Quest needs no cable and no computer running Oriel), with light baked by Cycles. See [WEB_WALKTHROUGH.md](WEB_WALKTHROUGH.md).
 
@@ -76,9 +76,9 @@ On a computer with an NVIDIA card WiVRn encodes the picture on the card (NVENC).
 
 Oriel says so and carries on as a walk on the screen. The usual causes: no OpenXR runtime is running (start WiVRn or SteamVR first); the headset is not connected to it yet (WiVRn becomes the runtime only once the headset has connected); or another runtime is the active one (`~/.config/openxr/1/active_runtime.json` on Linux names it).
 
-If WiVRn shows the headset connected and Oriel still says no headset answered, try WiVRn from its Ubuntu PPA in place of the Flathub one: Oriel's AppImage runs outside Flatpak and loads WiVRn's runtime library straight from where the system's OpenXR settings point, and a library built for Flatpak's own base system may not load there. (This is a guess at the likeliest snag, not something that was seen: no headset was at hand.) Starting Oriel from a terminal shows what OpenXR says.
+If WiVRn shows the headset connected and Oriel still says no headset answered, try WiVRn from its Ubuntu PPA in place of the Flathub one: Oriel runs outside Flatpak and loads WiVRn's runtime library straight from where the system's OpenXR settings point, and a library built for Flatpak's own base system may not load there. (This is a guess at the likeliest snag, not something that was seen: no headset was at hand.) Starting Oriel from a terminal shows what OpenXR says.
 
-From a terminal the same walk is `Oriel-1.0.0-rc5-x86_64.AppImage --xr-mode on -- --walk "/path/to/project" --vr` (leave out `--xr-mode on` and `--vr` for the screen; `--from "Camera name"` starts at a camera).
+From a terminal the same walk is `oriel --xr-mode on -- --walk "/path/to/project" --vr` (leave out `--xr-mode on` and `--vr` for the screen; `--from "Camera name"` starts at a camera).
 
 ### How it was tested
 

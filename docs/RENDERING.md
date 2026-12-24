@@ -1,10 +1,10 @@
 # Rendering
 
-The **Render** page makes stills, every camera at once, sun studies, render passes, 360° panoramas and virtual tours. The **Movie** page makes films. Both use the renderer chosen at the top of the Render page.
+The **Render** button (F12) makes a picture of what the 3D view shows: *Quick look*, *Presentation* or *Print*. *Photo > Render* has everything: stills, every saved view at once, sun studies, render passes, 360° panoramas and virtual tours. *Film* makes films, with the renderer chosen under *Photo > Render*.
 
 ## Three renderers, one scene
 
-![The Render page: the renderer, camera, size and quality, then what to render](screenshots/05_render_page.png)
+![The Render button's menu: what most pictures need](screenshots/render_menu.jpg)
 
 | Renderer | What it is | Time for a 1920 × 1080 still | Best for |
 |---|---|---|---|
@@ -12,7 +12,7 @@ The **Render** page makes stills, every camera at once, sun studies, render pass
 | **Eevee** | Blender's fast photoreal engine: soft light, reflections, bounce light by screen and probes | about a minute on a graphics card | most client images and films |
 | **Cycles** | Blender's path tracer: light bounces as it really does, true glass, soft shadows from every lamp | minutes on a graphics card, longer on the processor | the final, most realistic picture |
 
-Eevee and Cycles are **built into Oriel**. The AppImage carries Blender 5.2 LTS's engines as a Python module (the Blender Foundation's `bpy`, Blender without its interface) with a private Python to run them. Nothing is installed and Blender is never shown: Oriel writes the scene, the engine renders it in the background, and the picture comes back into your renders folder. The window stays usable meanwhile; **Stop rendering** stops it at any time.
+Eevee and Cycles are **built into Oriel**. Oriel carries the engines of Blender 5.2 LTS as a Python module (the Blender Foundation's `bpy`, Blender without its interface) with a private Python to run them. Nothing is installed and Blender is never shown: Oriel writes the scene, the engine renders it in the background, and the picture comes back into your renders folder. The window stays usable meanwhile; **Stop rendering** stops it at any time.
 
 ## What carries over
 
@@ -45,16 +45,20 @@ Cycles stops early where the picture is already clean (adaptive sampling), and i
 
 ## Graphics card
 
-Cycles uses an NVIDIA card (OptiX, or CUDA), an AMD card (HIP), an Intel Arc card (oneAPI) or an Apple chip (Metal) when there is one, and the processor otherwise. Eevee always uses the graphics card. The engine's log (in the render job folder, see below) names the device used.
+Cycles uses an NVIDIA card (OptiX, or CUDA), an AMD card (HIP) or an Intel Arc card (oneAPI) when there is one, and the processor otherwise; its pictures are cleaned of noise on the card too. Eevee always uses the graphics card.
+
+*Tools > Graphics Card…* (*Graphics*, in the bar along the bottom) says what is in use, times the card against the processor, and says what to do when a card is not found: usually its driver. *Render pictures on* chooses by hand. The engine's log (in the render job folder, see below) names the device used.
+
+NVIDIA's DLSS denoiser, new in Blender 5.3, is not used: it works in Blender's own window only, not for final pictures, so an engine without a window cannot have it. OpenImageDenoise on the card does this work here.
 
 ## Stills, studies, passes, panoramas, tours, films
 
-- **Render still / every camera**: one job renders them all; the scene is written and read once.
+- **Render the picture / every saved view**: one job renders them all; the scene is written and read once.
 - **Sun study**: 9:00, 12:00 and 15:00, each with its own sun and sky.
 - **Render passes**: depth (white near, black at 150 m), normals, object ID (the same colours as the real-time passes), mask (the design without ground and sky) and clay, beside the picture; from Eevee and Cycles also occlusion, diffuse, reflection, emission and colour (the surfaces' own colour, unlit), and **one EXR file** (`…_passes.exr`, multilayer, losslessly packed) with every pass and Cryptomatte for objects and materials, for Nuke, Fusion, Natron, Blender or After Effects.
 - **360° panorama**: Cycles renders it with its panoramic camera; Eevee renders six views and Oriel stitches them. A stereo 360 (for headsets) always uses Cycles.
 - **Virtual tour**: panoramas of every camera through the chosen renderer, in the same web page.
-- **Films** (Movie page): every frame's camera, a moving sun in a time-lapse, and everything on a moving-objects path, rising in the build-up phasing or swinging on a flying screen. **A stopped film carries on where it stopped**: the frames already rendered are kept (a changed film starts again). Frames are joined into an MP4 when FFmpeg is installed.
+- **Films**: every frame's camera, a moving sun in a time-lapse, and everything on a moving-objects path, rising in the build-up phasing or swinging on a flying screen. **A stopped film carries on where it stopped**: the frames already rendered are kept (a changed film starts again). Frames are joined into an MP4.
 
 Pictures go to the project's `renders/` folder: `<scene>_<camera>_<time>_eevee.png` or `_cycles.png`.
 
@@ -64,21 +68,21 @@ With Cycles chosen: *Render for the light mixer*, then *Open the light mixer*. T
 
 *Save the picture* writes the mix beside the render. *Put on the lights* changes the scene's lamps to match, as one undo step, so the next render starts from there. A day picture turned into an evening one without rendering again is what it is for.
 
-## Caustics
+## Light patterns from glass and water
 
-*Caustics (Cycles)* on the Render page: light gathered by water and by solid glass falls as bright patterns where their shadows would be, and light bounces off shiny things onto what is near. Glass gathers light when it is marked *Solid glass* on the Materials page; a pool or pond does by itself (the sea does not). It is slower, and wants High or Best to come out clean.
+*Light patterns from glass and water* (caustics; Cycles, under *Photo > Render*): light gathered by water and by solid glass falls as bright patterns where their shadows would be, and light bounces off shiny things onto what is near. Glass gathers light when it is marked *Solid glass* under *Materials*; a pool or pond does by itself (the sea does not). It is slower, and wants High or Best to come out clean.
 
-## Cycles in the 3D view
+## Photoreal in the 3D view
 
-![Cycles in the 3D view: the engine's picture of the view, at its third step of four](screenshots/07_cycles_in_the_view.png)
+![Photoreal in the 3D view: the engine's picture of the view, at its third step of four](screenshots/photoreal_in_the_view.jpg)
 
-*View > Cycles in the View* (F10, or the *Cycles* switch on the tool bar; *Eevee in the View* is Shift+F10) lays the engine's picture of the view over it. The scene is handed to the engine once (a few seconds for a small scene, longer for a large one); then, whenever the view is left alone, a first coarse picture comes quickly and three finer ones follow, the last at the view's full size. Turn the view and the 3D view itself shows at once, until the engine has caught up. Change the scene (move a thing, change a material, the sun) and it is handed over again. Switched off, the engine stops.
+*Photoreal*, over the 3D view (F10 for Cycles, Shift+F10 for Eevee) lays the engine's picture of the view over it. The scene is handed to the engine once (a few seconds for a small scene, longer for a large one); then, whenever the view is left alone, a first coarse picture comes quickly and three finer ones follow, the last at the view's full size. Turn the view and the 3D view itself shows at once, until the engine has caught up. Change the scene (move a thing, change a material, the sun) and it is handed over again. Switched off, the engine stops.
 
 It shows the scene as a render would: with shown-as-boxes things in full, without the grid, the handles and the outlines of what is selected. Work in the 3D view; look in the live view.
 
 ## Where the work happens
 
-Each render is a job folder in `~/.local/share/Oriel/cache/render_jobs/` with the scene (`scene.glb`), what to render (`job.json`), the engine's progress (`status.json`) and its log (`log.txt`). The last few jobs are kept for checking; older ones are removed. If a render fails, its log is the place to look; the Render page says where it is.
+Each render is a job folder in `~/.local/share/Oriel/cache/render_jobs/` with the scene (`scene.glb`), what to render (`job.json`), the engine's progress (`status.json`) and its log (`log.txt`). The last few jobs are kept for checking; older ones are removed. If a render fails, its log is the place to look; the page says where it is.
 
 ## A Blender of your own
 

@@ -376,7 +376,7 @@ static func _architecture(main: Node, out_dir: String) -> int:
 	GnEnvironment.apply("time_of_day", 11.0)
 	# A short film: the camera drifts from the exterior view towards the plaza
 	# while the people walk, then comes down from the air, dissolving from the
-	# one shot into the other, under a title (Movie > Render movie).
+	# one shot into the other, under a title (Film > Render the film).
 	var second := GnMovie.path_shot(["Aerial", "Exterior"], 5.0)
 	second["transition"] = "Dissolve"
 	second["transition_s"] = 1.0

@@ -1,6 +1,6 @@
 # Architecture of Oriel
 
-Oriel began as a Godot editor plugin: the editor provided the viewport, selection, undo, inspector, importer and scene tabs, and Oriel added an architectural workflow in a dock. Oriel keeps every Oriel system and replaces the editor with a program of its own.
+Oriel began as Genesis, a Godot editor plugin: the editor provided the viewport, selection, undo, inspector, importer and scene tabs, and Genesis added an architectural workflow in a dock. Oriel keeps every system of it and replaces the editor with a program of its own.
 
 ```
 app/                     the standalone program
@@ -61,9 +61,27 @@ Most of the original coupling went through `GnScene` (194 calls in 33 files), so
 
 `tests/dev/lab.gd` (run with `-- --script tests/dev/lab.gd <check> <out folder> [godot] [eevee] [cycles]`) builds a scene for each of these with the program's own tools, renders it with the renderers asked for and measures the pictures.
 
+## What rc7 added, and where it lives
+
+| Feature | Where |
+|---|---|
+| The workspace | `app/ui/workspace.gd` puts it together: `top_bar.gd` (modes), `rail.gd` (steps), `gn_panel.gd` (`MODES`, `STEPS`, `ABOUT`: which page is where), `tray.gd`, `view_bar.gd`, `status_bar.gd` |
+| Trays | a page lends its list with `lend_tray()`; moods, views and styles are the tray's own cards. `leave_to_tray()` hides what the page then need not show |
+| Folded sections | `GnUi.section()`; *Show every setting* opens them all |
+| First steps, search, shortcuts | `guide.gd`, `command_search.gd` (it reads the pages' own controls), `empty_card.gd`, `shortcuts_card.gd` |
+| Moods, templates, exhibits | `gn_moods.gd`, `app/templates.gd`, `set/gn_exhibit.gd`, `page_set.gd` (`pieces()`) |
+| Render button, progress, picture | `render_menu.gd`, `render_card.gd`, `picture_viewer.gd`; `page_render.gd` `quick()` does the work |
+| The graphics card | `app/runtime/graphics.gd`, `graphics_dialog.gd`, `addons/genesis/blender/oriel_check.py` |
+| Smaller pictures on the card | `gn_press.gd` (a BC7 encoder in a compute shader), `press_service.gd` |
+| The library in one click | `library_service.gd`, `library_dialog.gd`, `gn_online.gd` (`plan_pack`) |
+| Programs that come along | `gn_tools.gd`, `gn_ffmpeg.gd` (`encoder_for`, `run`), `gn_cad_import.gd`, `oriel_pdf.py`; `self_check.gd` tries them all |
+| Packages | `tools/lay_out.sh`, `build_appimage.sh`, `build_deb.sh`, `build_windows_installer.sh`, `packaging/` |
+
+`tests/app/interface_tests.gd` checks the colours against WCAG's contrast rule, every menu entry and key, every page's width, templates, moods, exhibits, the first steps and the search; `library_tests.gd` fetches the library from a stand-in server with breaks and pauses.
+
 ## The look
 
-`app/ui/genesis_theme.gd` builds one `Theme` in code and sets it on the root window at start-up, so every control, menu, dialog and tooltip follows it: the colours of GitHub Dark Default (as the GitHub VS Code theme 6.3.5 computes them from Primer 7.10.0), JetBrains Mono (`app/ui/fonts/`), and named variations for the roles plain controls cannot tell apart (`PrimaryButton`, `ToolButton`, `ActivityButton`, `SideBar`, `SectionLabel`...). Pages in `addons/genesis/ui` ask for those variations by name; in the Godot editor they do not exist and the editor's own look is used.
+`app/ui/genesis_theme.gd` builds one `Theme` in code and sets it on the root window at start-up, so every control, menu, dialog and tooltip follows it: the palette in use (`addons/genesis/ui/gn_palette.gd`: Night, High contrast, Day, in the spirit of GitHub's), JetBrains Mono or Inter (`app/ui/fonts/`), and named variations for the roles plain controls cannot tell apart (`PrimaryButton`, `ToolButton`, `RailButton`, `SegmentButton`, `Popover`, `SectionLabel`...). Pages in `addons/genesis/ui` ask for those variations by name; in the Godot editor they do not exist and the editor's own look is used.
 
 Icons are Lucide's, kept as SVG text in `addons/genesis/ui/gn_icons.gd` (made by `tools/make_icons.py`) and turned into `DPITexture`s, which stay sharp at any interface size. They are drawn white and tinted by the theme.
 

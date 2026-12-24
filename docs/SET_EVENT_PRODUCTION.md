@@ -1,6 +1,8 @@
-# SET: event production
+# Exhibitions and events
 
-Parametric set pieces, edited in the Properties panel:
+*Build > Exhibits*: pick a piece in the tray, click where it goes, and change it under Properties.
+
+- **Exhibition**: plinths, glass cases (with a lid that lights), wall panels that hang where you point, standing panels, kiosks with a screen, rope barriers and benches. Width, depth, height and colour are yours to set, and panels and kiosks show a picture of your own.
 
 - **Stage decks** from 2 m × 1 m modules on legs.
 - **Truss**: box, triangle, ladder; bend into arcs and circles.

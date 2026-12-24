@@ -96,12 +96,12 @@ func _init() -> void:
 
 	GnUi.heading(self, "Make the film")
 	_size = GnUi.option(self, "Size", SIZES.keys(), func(_t): pass)
-	_render_button = GnUi.primary(self, "Render the movie", _render, "film")
+	_render_button = GnUi.primary(self, "Render the film", _render, "film")
 	_stop_button = GnUi.button(self, "Stop rendering", func(): GnPhotoreal.stop(), "stop")
 	_stop_button.visible = false
 	_renderer_note = GnUi.note(self, "")
 	_status = GnUi.note(self, "")
-	GnUi.button(self, "Show the renders folder", func():
+	GnUi.button(self, "Show the films' folder", func():
 		OS.shell_show_in_file_manager(ProjectSettings.globalize_path(GnPaths.at(GnRender.OUTPUT_DIR)) if _last == "" else _last), "folder_open")
 
 	# The edit: how the shots join, what is written over them, the music.

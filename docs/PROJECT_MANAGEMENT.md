@@ -15,9 +15,9 @@ My Project/
 
 ## Making and opening
 
-- **New Project…** (Ctrl+N) asks for a name and a folder; the first scene has sun, sky and ground in it.
-- **Open Project…** (Ctrl+O) takes the project folder. Recent projects are on the start screen; a project that has gone is shown greyed with a Remove button (removing it from the list does not touch its files). A project folder can also be dropped on the window, or given on the command line.
-- Scene > *New scene* makes another scene in the same project (the scene you leave is saved first).
+- **New Project…** (Ctrl+N) begins with an empty site, a room, an exhibition hall or a stage, and asks for a name and a folder.
+- **Open Project…** (Ctrl+O) takes the project folder. Recent projects are on the start screen, each with a picture of its last view; a project that has gone is shown greyed with a Remove button (removing it from the list does not touch its files). A project folder can also be dropped on the window, or given on the command line.
+- *Build > Import > Other scenes in this project* makes another scene in the same project (the scene you leave is saved first).
 
 ## Saving, backups and recovery
 
