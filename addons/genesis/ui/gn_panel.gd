@@ -29,7 +29,7 @@ const GnMeasure := preload("res://addons/genesis/core/gn_measure.gd")
 ## What a person sets out to do, in order: the modes along the top of the
 ## program. Each has a few steps, and a step is one page or two.
 const MODES := [
-	["Build", "kind_building", "Bring in the building, dress it and light it", ["Import", "Objects", "Materials", "Light", "Nature", "Stage"]],
+	["Build", "kind_building", "Bring in the building, dress it and light it", ["Import", "Objects", "Materials", "Light", "Nature", "Exhibits"]],
 	["Photo", "camera", "Frame views, give them a style, render pictures", ["Views", "Style", "Render"]],
 	["Film", "film", "Fly-throughs, with people and traffic on the move", ["Views", "Film"]],
 	["Share", "globe", "A walkthrough people open from a link, or in a headset", ["Views", "Walkthrough"]],
@@ -41,7 +41,7 @@ const STEPS := {
 	"Materials": ["page_materials", [["Materials", "Materials"]]],
 	"Light": ["page_environment", [["Light", "Environment"]]],
 	"Nature": ["kind_tree", [["Nature", "Landscape"]]],
-	"Stage": ["page_set", [["Set", "Set"], ["Show", "Show"]]],
+	"Exhibits": ["page_set", [["Pieces", "Set"], ["Show", "Show"]]],
 	"Views": ["page_cameras", [["Views", "Cameras"]]],
 	"Style": ["page_look", [["Style", "Look"]]],
 	"Render": ["page_render", [["Render", "Render"]]],
@@ -56,7 +56,7 @@ const ABOUT := {
 	"Online": ["page_online", "Free models, materials and skies, kept in your library.", "Get more"],
 	"Environment": ["page_environment", "Pick a mood below, or set the sun, sky and weather yourself.", "Light and weather"],
 	"Landscape": ["page_landscape", "Paint plants onto the ground, and shape the ground.", "Nature"],
-	"Set": ["page_set", "Stage, screens, truss, sound and lights at real sizes.", "Stage"],
+	"Set": ["page_set", "Plinths, cases and panels; stages, screens and lights.", "Exhibits and events"],
 	"Materials": ["page_materials", "Click a surface in the 3D view, then a material below.", "Materials"],
 	"Cameras": ["page_cameras", "Move the 3D view until it looks right, then save it.", "Views"],
 	"Look": ["page_look", "Light, colour and lens for each view.", "Style"],

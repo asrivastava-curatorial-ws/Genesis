@@ -19,9 +19,6 @@ func _init() -> void:
 	name = "Empty"
 	theme_type_variation = &"Popover"
 	visible = false
-	set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	grow_horizontal = Control.GROW_DIRECTION_BOTH
-	grow_vertical = Control.GROW_DIRECTION_BOTH
 	var room := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
 		room.add_theme_constant_override("margin_" + side, 12)
@@ -86,11 +83,24 @@ func _on_scene(_root: Node) -> void:
 
 ## Shows the card when there is nothing in the scene but sun, sky, ground and views.
 func look() -> void:
-	# Beside the guide, in the middle of what it leaves free; where there is no room for both, the guide waits.
-	var taken: float = ws.guide.size.x + 12.0 if ws.guide and ws.guide.visible else 0.0
-	offset_left = -taken * 0.5 - size.x * 0.5
-	offset_right = -taken * 0.5 + size.x * 0.5
 	visible = not _put_away and App.scenes.has_scene() and not App.modules.placer.active and is_empty(App.scenes.root)
+	if visible:
+		_place()
+
+
+# In the middle of what the guide leaves free; above it, where there is no room beside it.
+func _place() -> void:
+	var room: Vector2 = (get_parent() as Control).size
+	var own := get_combined_minimum_size()
+	var guide: Control = ws.guide
+	var taken := guide.size.x + 12.0 if guide and guide.visible else 0.0
+	size = own
+	if room.x - taken >= own.x + 24.0:
+		position = Vector2((room.x - taken - own.x) * 0.5, (room.y - own.y) * 0.5).round()
+	else:
+		position = Vector2((room.x - own.x) * 0.5, ws.view_bar.foot() + 12.0).round()
+		if guide and guide.visible and position.y + own.y > guide.position.y:
+			visible = false
 
 
 static func is_empty(root: Node) -> bool:

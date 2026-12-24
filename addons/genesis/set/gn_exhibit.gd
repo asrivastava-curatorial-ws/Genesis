@@ -41,7 +41,7 @@ static func make(what: String) -> Node3D:
 	n.width = s.x
 	n.depth = s.y
 	n.height = s.z
-	n.name = what.to_pascal_case()
+	n.name = what
 	if what == "Kiosk":
 		n.colour = Color(0.12, 0.13, 0.15)
 	elif what == "Bench":

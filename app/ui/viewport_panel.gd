@@ -806,7 +806,8 @@ func _draw_markers(root: Node) -> void:
 	for n in root.find_children("*", "Node3D", true, false):
 		if not (n is Camera3D or n is Light3D or Picker._is_empty_group(n)) or not n.is_visible_in_tree():
 			continue
-		if n is DirectionalLight3D or camera.is_position_behind(n.global_position) or _is_eye(n):
+		# (Not the lamps inside a set piece: the piece itself can be seen and picked.)
+		if n is DirectionalLight3D or camera.is_position_behind(n.global_position) or _is_eye(n) or not Picker.is_user_level(n, root):
 			continue
 		var p := camera.unproject_position(n.global_position)
 		var col := SELECTION_COLOUR if GnHost.selection().contains(n) else Color(0.85, 0.9, 1.0, 0.8)

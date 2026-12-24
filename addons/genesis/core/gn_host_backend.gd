@@ -147,9 +147,18 @@ func start_placing(_path: String, _category: String, _label: String) -> bool:
 	return false
 
 
+func start_piece(_make: Callable, _label: String, _more: Dictionary) -> bool:
+	return false
+
+
 ## A picture of a whole model, `size` pixels square; null when this host
 ## cannot draw one.
 func model_preview(_path: String, _size: int) -> Texture2D:
+	return null
+
+
+## A picture of something made in code; null when this host cannot draw one.
+func piece_preview(_key: String, _make: Callable, _size: int) -> Texture2D:
 	return null
 
 

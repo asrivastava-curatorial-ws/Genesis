@@ -22,7 +22,7 @@ const CARD := Vector2(156, 122)
 const PICTURE := Vector2(144, 81)
 ## Which page shows what: "lent" is the page's own list.
 const KINDS := {
-	"Assets": "lent", "Online": "lent", "Materials": "lent", "Landscape": "lent",
+	"Assets": "lent", "Online": "lent", "Materials": "lent", "Landscape": "lent", "Set": "lent",
 	"Environment": "moods", "Look": "looks",
 	"Cameras": "views", "Render": "views", "Movie": "views", "Web": "views",
 }

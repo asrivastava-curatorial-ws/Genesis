@@ -119,10 +119,21 @@ func start_placing(path: String, category: String, label: String) -> bool:
 	return placer != null and placer.start(path, category, label)
 
 
+func start_piece(make: Callable, label: String, more: Dictionary) -> bool:
+	var placer = App.modules.placer if App.modules else null
+	return placer != null and placer.start_piece(make, label, more)
+
+
 func model_preview(path: String, size: int) -> Texture2D:
 	if not is_instance_valid(studio):
 		return null
 	return await studio.model(path, size)
+
+
+func piece_preview(key: String, make: Callable, size: int) -> Texture2D:
+	if not is_instance_valid(studio):
+		return null
+	return await studio.piece(key, make, size)
 
 
 func notice(text: String) -> void:

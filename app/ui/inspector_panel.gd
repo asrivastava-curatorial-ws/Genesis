@@ -106,6 +106,10 @@ const SCRIPT_LABELS := {
 	"gn_effect:colour": ["Colour", "Confetti colours, water tint, spark colour; fire and smoke ignore it"],
 	"gn_terrain:size": ["Size (m)", ""],
 	"gn_flying_screen:brightness": ["Brightness", ""],
+	"gn_exhibit:kind": ["Piece", ""], "gn_exhibit:colour": ["Colour", ""],
+	"gn_exhibit:width": ["Width (m)", ""], "gn_exhibit:depth": ["Depth (m)", "Front to back"], "gn_exhibit:height": ["Height (m)", ""],
+	"picture": ["Picture", "A picture of yours for a panel, or for a kiosk's screen"],
+	"lit": ["Lit", "The light in a case; a kiosk's screen switched on"],
 }
 
 

@@ -8,7 +8,9 @@ extends RefCounted
 # Shift + click puts it there and keeps placing; R (Shift + R the other way)
 # or Ctrl + the mouse wheel turns it; Esc or a right click stops. The camera
 # moves as usual meanwhile. The see-through copy lives beside the scene, never
-# in it: it is not saved, picked or rendered.
+# in it: it is not saved, picked or rendered. Pieces the program makes itself
+# (an LED wall, a plinth) are placed the same way; what hangs on a wall turns
+# to the wall under the pointer.
 
 const GnPlacement := preload("res://addons/genesis/core/gn_placement.gd")
 const GnSurface := preload("res://addons/genesis/core/gn_surface.gd")
@@ -23,16 +25,20 @@ const TURN_STEP := 15.0
 const GHOST := 0.45
 
 var active := false
-## What is being placed: {path, category, label}.
+## What is being placed: {path, category, label}, or {make, label, offset, role, on_wall} for a piece.
 var asset := {}
 ## Degrees about the vertical.
 var turn := 0.0
 ## Started by dragging from the asset grid (it stops when the drag ends).
 var by_drag := false
 
+var asset_is_piece := false
+
 var _ghost: Node3D
 var _surface: GnSurface
 var _at := Vector3.INF
+var _own := Basis.IDENTITY         # how the thing is turned to begin with (a ceiling light faces down)
+var _facing := Vector3.UP          # which way the surface under the pointer faces
 
 
 ## Starts placing the model at `path`. False if it cannot be loaded.
@@ -45,21 +51,60 @@ func start(path: String, category: String, label: String) -> bool:
 	_ghost = packed.instantiate() as Node3D
 	if _ghost == null:
 		return false
+	asset_is_piece = false
+	_see_through(vp)
+	asset = {"path": path, "category": category, "label": label}
+	turn = randf() * 360.0 if category in GnPlacement.RANDOM_TURN_CATEGORIES else 0.0
+	_begin()
+	return true
+
+
+## Starts placing a piece: `make` makes one. `more`: "offset" (from where it
+## is put), "role" (what the scene knows it as), "on_wall" (it hangs on one).
+func start_piece(make: Callable, label: String, more := {}) -> bool:
+	stop()
+	var vp := GnHost.viewport_3d()
+	if vp == null or GnScene.root() == null:
+		return false
+	_ghost = make.call() as Node3D
+	if _ghost == null:
+		return false
+	asset_is_piece = true
+	_see_through(vp)
+	asset = {"make": make, "label": label, "offset": more.get("offset", Vector3.ZERO), "role": str(more.get("role", "")), "on_wall": bool(more.get("on_wall", false))}
+	turn = 0.0
+	_begin()
+	return true
+
+
+func _see_through(vp: Node) -> void:
+	_own = _ghost.basis if asset_is_piece else Basis.IDENTITY
 	_ghost.name = "PlacingPreview"
 	_ghost.visible = false
+	vp.add_child(_ghost)
 	for g in _ghost.find_children("*", "GeometryInstance3D", true, false):
 		(g as GeometryInstance3D).transparency = GHOST
 		(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# On the view-only layer, so a render made meanwhile leaves it out.
 		(g as VisualInstance3D).layers = 1 << (GnHost.VIEW_ONLY_LAYER - 1)
-	vp.add_child(_ghost)
-	asset = {"path": path, "category": category, "label": label}
-	turn = randf() * 360.0 if category in GnPlacement.RANDOM_TURN_CATEGORIES else 0.0
+	for l in _ghost.find_children("*", "Light3D", true, false):
+		(l as Light3D).visible = false
+
+
+func _begin() -> void:
 	_surface = GnSurface.new(GnScene.root())
 	_at = Vector3.INF
 	active = true
 	changed.emit()
-	return true
+
+
+# Where a thing goes and which way it faces, from the surface under the pointer.
+func _stand() -> Transform3D:
+	var up := deg_to_rad(turn)
+	if bool(asset.get("on_wall", false)) and absf(_facing.y) < 0.5:
+		var out := Vector3(_facing.x, 0.0, _facing.z).normalized()
+		return Transform3D(Basis(Vector3.UP, atan2(out.x, out.z)), _at + (asset.offset as Vector3))
+	return Transform3D(Basis(Vector3.UP, up) * _own, _at + (asset.get("offset", Vector3.ZERO) as Vector3))
 
 
 func stop() -> void:
@@ -84,8 +129,7 @@ func hover(camera: Camera3D, screen: Vector2) -> void:
 	if is_instance_valid(_ghost):
 		_ghost.visible = _at != Vector3.INF
 		if _ghost.visible:
-			_ghost.global_position = _at
-			_ghost.rotation = Vector3(0.0, deg_to_rad(turn), 0.0)
+			_ghost.global_transform = _stand()
 
 
 ## Takes the mouse and keys while placing. True when the event was used.
@@ -126,8 +170,8 @@ func handle(camera: Camera3D, event: InputEvent) -> bool:
 
 func rotate_by(degrees: float) -> void:
 	turn = fposmod(turn + degrees, 360.0)
-	if is_instance_valid(_ghost):
-		_ghost.rotation = Vector3(0.0, deg_to_rad(turn), 0.0)
+	if is_instance_valid(_ghost) and _at != Vector3.INF:
+		_ghost.global_transform = _stand()
 	changed.emit()
 
 
@@ -135,7 +179,15 @@ func rotate_by(degrees: float) -> void:
 func place_here() -> Node3D:
 	if not active or _at == Vector3.INF:
 		return null
-	var node := GnPlacement.place(asset.path, asset.category, _at, turn)
+	var node: Node3D = null
+	if asset.has("make"):
+		node = (asset.make as Callable).call() as Node3D
+		if node:
+			node.transform = _stand()
+			GnScene.add_node(node, GnScene.root(), "Genesis: add %s" % str(asset.label).to_lower(), str(asset.role))
+			GnScene.select(node)
+	else:
+		node = GnPlacement.place(asset.path, asset.category, _at, turn)
 	if node:
 		# The next one can stand on this one (a vase on the table).
 		_surface = GnSurface.new(GnScene.root())
@@ -157,7 +209,9 @@ func _hit(camera: Camera3D, screen: Vector2) -> Vector3:
 	if _surface:
 		var hit := _surface.cast(from, dir)
 		if not hit.is_empty():
+			_facing = hit.normal
 			return hit.position
+	_facing = Vector3.UP
 	var at = Plane(Vector3.UP, 0.0).intersects_ray(from, dir)
 	if at == null or from.distance_to(at) > 2000.0:
 		return Vector3.INF

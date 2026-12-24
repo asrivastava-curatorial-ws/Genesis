@@ -157,7 +157,7 @@ static func _room() -> void:
 	day.name = "Daylight"
 	day.shape = "Rectangle"
 	day.size = Vector2(2.1, 1.4)
-	day.lumens = 3600.0
+	day.lumens = 2600.0
 	day.kelvin = 6000.0
 	day.show_panel = false
 	day.reach = 14.0
@@ -167,7 +167,7 @@ static func _room() -> void:
 	_view("The room", Vector3(1.9, 1.5, 1.7), Vector3(-1.0, 1.05, -1.6), 68.0)
 	_view("From the window", Vector3(-1.4, 1.5, -1.6), Vector3(1.4, 1.0, 1.6), 68.0)
 	# Morning sun through the window; a room lit by its window wants the exposure of one.
-	GnEnvironment.apply_many({"time_of_day": 10.0, "heading": 150.0, "sky": "Hazy", "ambient": 0.35, "fog": 0.0, "bounce": true, "exposure": 0.2}, "Genesis: light for the room")
+	GnEnvironment.apply_many({"time_of_day": 10.0, "heading": 150.0, "sky": "Hazy", "ambient": 0.3, "fog": 0.0, "bounce": true, "exposure": 0.35}, "Genesis: light for the room")
 
 
 # ------------------------------------------------------------- an exhibition hall
@@ -217,14 +217,14 @@ static func _hall() -> void:
 		soft.name = "Ceiling light"
 		soft.shape = "Rectangle"
 		soft.size = Vector2(4.0, 1.2)
-		soft.lumens = 2600.0
+		soft.lumens = 1700.0
 		soft.kelvin = 4000.0
 		soft.position = Vector3(x, h - 0.03, 1.2)
 		soft.rotation_degrees = Vector3(-90, 0, 0)
 		_add(soft, "a ceiling light")
 	_view("The hall", Vector3(6.8, 1.65, 4.2), Vector3(-2.0, 1.3, -2.6), 62.0)
 	_view("Along the cases", Vector3(-6.9, 1.6, -2.6), Vector3(3.0, 1.1, -0.9), 58.0)
-	GnEnvironment.apply_many({"time_of_day": 14.0, "sky": "Hazy", "ambient": 0.1, "fog": 0.0, "bounce": true, "exposure": 0.9}, "Genesis: light for the hall")
+	GnEnvironment.apply_many({"time_of_day": 14.0, "sky": "Hazy", "ambient": 0.05, "fog": 0.0, "bounce": true, "exposure": 0.55}, "Genesis: light for the hall")
 
 
 static func _spot(into: Node3D, called: String, from: Vector3, to: Vector3, angle: float, energy: float) -> void:

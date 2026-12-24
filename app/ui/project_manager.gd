@@ -19,6 +19,8 @@ const GAP := 14
 
 var _recent: HFlowContainer
 var _recent_head: Control
+var _more: Button
+var _all_recent := false
 var _main: VBoxContainer
 var _rows: Array = []              # rows of cards, laid out again when the window changes size
 
@@ -135,7 +137,17 @@ func _command(id: String, icon: String, kind: StringName) -> Button:
 # ------------------------------------------------------------- the pictures
 func _build_main() -> void:
 	# What was open lately, when there is something.
-	_recent_head = _heading("Go on with")
+	_recent_head = HBoxContainer.new()
+	var on := _heading("Go on with")
+	on.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_recent_head.add_child(on)
+	_more = Button.new()
+	_more.theme_type_variation = &"TextButton"
+	_more.focus_mode = Control.FOCUS_NONE
+	_more.pressed.connect(func():
+		_all_recent = not _all_recent
+		refresh())
+	_recent_head.add_child(_more)
 	_main.add_child(_recent_head)
 	_recent = _row()
 	_main.add_child(_recent)
@@ -183,7 +195,7 @@ func _fit() -> void:
 		if cards.is_empty():
 			continue
 		# Cards share the row's width evenly: none is left with a gap at its side.
-		var least := float(r.get_meta("least", 200.0 if r != _rows[-1] else 250.0))
+		var least := float(r.get_meta("least", 215.0 if r != _rows[-1] or _rows.size() < 3 else 250.0))
 		var across := maxi(int((wide + GAP) / (least + GAP)), 1)
 		across = mini(across, maxi(cards.size(), 3 if r == _rows[-1] and _rows.size() > 2 else 4))
 		var w := floorf((wide - GAP * (across - 1)) / across)
@@ -219,7 +231,9 @@ func refresh() -> void:
 	var recent: Array[String] = App.settings.recent_projects()
 	_recent_head.visible = not recent.is_empty()
 	_recent.visible = not recent.is_empty()
-	for dir in recent.slice(0, 8):
+	_more.visible = recent.size() > 4
+	_more.text = "Show fewer" if _all_recent else "Show all %d" % recent.size()
+	for dir in recent.slice(0, 12 if _all_recent else 4):
 		_recent.add_child(_recent_card(dir))
 	_fit()
 

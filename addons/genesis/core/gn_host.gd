@@ -126,9 +126,21 @@ static func start_placing(path: String, category: String, label: String) -> bool
 	return _be().start_placing(path, category, label)
 
 
+## The same for a piece made in code (`make` returns one, a Node3D). `more`:
+## "offset", "role", "on_wall".
+static func start_piece(make: Callable, label: String, more := {}) -> bool:
+	return _be().start_piece(make, label, more)
+
+
 ## A small picture of a whole model, or null where the host cannot draw one.
 static func model_preview(path: String, size: int) -> Texture2D:
 	return await _be().model_preview(path, size)
+
+
+## A small picture of something made in code (`make` returns it, a Node3D),
+## kept under `key`; null where the host cannot draw one.
+static func piece_preview(key: String, make: Callable, size: int) -> Texture2D:
+	return await _be().piece_preview(key, make, size)
 
 
 ## A short word to the user where the host shows such things (a toast), for
