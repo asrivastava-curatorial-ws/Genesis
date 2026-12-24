@@ -33,7 +33,7 @@ chmod +x Oriel-1.0.0-rc7-x86_64.AppImage
 
 To check a download first: `sha256sum -c <file>.sha256`.
 
-**The graphics card.** Press *Graphics* in the bar along the bottom (or *Tools > Graphics Card…*). It says which card Oriel is using, for the 3D view and for each renderer, and what to do when it is not using the one you have. *Time it* renders the same small picture on the card and on the processor.
+**The graphics card.** The bar along the bottom shows its name, or *No graphics card*: click it (or *Tools > Graphics Card…*). It says which card Oriel is using, for the 3D view and for each renderer, and what to do when it is not using the one you have. *Time it* renders the same small picture on the card and on the processor.
 
 ## 2. Your first ten minutes
 

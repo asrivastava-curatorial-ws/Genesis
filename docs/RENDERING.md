@@ -47,7 +47,7 @@ Cycles stops early where the picture is already clean (adaptive sampling), and i
 
 Cycles uses an NVIDIA card (OptiX, or CUDA), an AMD card (HIP) or an Intel Arc card (oneAPI) when there is one, and the processor otherwise; its pictures are cleaned of noise on the card too. Eevee always uses the graphics card.
 
-*Tools > Graphics Card…* (*Graphics*, in the bar along the bottom) says what is in use, times the card against the processor, and says what to do when a card is not found: usually its driver. *Render pictures on* chooses by hand. The engine's log (in the render job folder, see below) names the device used.
+*Tools > Graphics Card…* (or a click on the card's name, in the bar along the bottom) says what is in use, times the card against the processor, and says what to do when a card is not found: usually its driver. *Render pictures on* chooses by hand. The engine's log (in the render job folder, see below) names the device used.
 
 NVIDIA's DLSS denoiser, new in Blender 5.3, is not used: it works in Blender's own window only, not for final pictures, so an engine without a window cannot have it. OpenImageDenoise on the card does this work here.
 
