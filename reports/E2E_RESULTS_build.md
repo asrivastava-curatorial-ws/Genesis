@@ -1,13 +1,13 @@
 # End-to-end test, phase: build
 
-Oriel 1.0.0-rc6 on Linux, 2026-11-19T11:36:26
+Oriel 1.0.0-rc7 on Linux, 2026-12-25T04:15:47
 
 | Step | What | Result |
 |---|---|---|
 | 1 | Launch Oriel directly, without the Godot editor (renderer: forward_plus, llvmpipe (LLVM 20.1.2, 256 bits)) | passed |
 | 2 | Create a new project  | passed |
 | 3 | Import an architectural model (GLB from an outside exporter)  | passed |
-| 3b | Import a .blend through Blender (blender; the 2 m bench is 2.00 m wide)  | passed |
+| 3b | Import a .blend (through Built-in engines (Blender 5.2.6 LTS); the 2 m bench is 2.00 m wide)  | passed |
 | 3c | Import an FBX model (written by Blender; the 2 m bench is 2.00 m wide)  | passed |
 | 4 | Import an architectural drawing (DXF)  | passed |
 | 4b | Import a CAD drawing plotted to PDF (1:100), as lines  | passed |
@@ -19,7 +19,7 @@ Oriel 1.0.0-rc6 on Linux, 2026-11-19T11:36:26
 | 7 | Add furniture from the library | passed |
 | 8 | Add human figures | passed |
 | 8b | Add a model of your own to your library (an OBJ made in centimetres, with its licence) and place it; the project gets its own copy  | passed |
-| 9 | Paint vegetation with the brush (46 trees) | passed |
+| 9 | Paint vegetation with the brush (49 trees) | passed |
 | 10 | Configure sunlight (real sun, Bangalore, 16:30) | passed |
 | 11 | Configure an HDRI sky: your own HDR panorama, added to your skies; the sun goes where the photo's sun is (0.999)  | passed |
 | 12 | Add artificial lighting | passed |

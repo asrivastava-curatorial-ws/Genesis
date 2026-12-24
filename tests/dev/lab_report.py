@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Writes reports/LAB_RESULTS.md from the lab run (scratchpad/lab/ALL_<release>.txt):
-    lab_report.py <results from the source> <report> [<results from the AppImage>] [what was run again] [release]"""
+"""Writes reports/LAB_RESULTS.md from the lab run (build/lab/source/ALL_<release>.txt, build/lab/built/ALL_<release>.txt):
+    lab_report.py <results from the source> <report> [<results from the built program>] [what was run again] [release]
+Give the same results twice when only the built program was run."""
 import re, sys
 src, dest = sys.argv[1], sys.argv[2]
 app_src = sys.argv[3] if len(sys.argv) > 3 else ""
 # What was run again from the source after the last change to the program, in words (argument 4).
 RERUN = sys.argv[4] if len(sys.argv) > 4 else ""
-REL = sys.argv[5] if len(sys.argv) > 5 else "rc6"
+REL = sys.argv[5] if len(sys.argv) > 5 else "rc7"
+BLENDER = "5.2.6 LTS"   # tools/build_engine.sh
 TITLES = {
     "formats": ("Model formats", "The formats the built-in engine reads: a bench 2 m wide, 0.4 m high and 0.6 m deep in USD, Alembic, Collada, 3DS, STL and PLY, and a wall 4 m long in IFC, each brought in and measured."),
     "ies": ("IES beams", "A downlight 3 m over a floor, seen from straight above. Its IES file is 1000 cd on the axis, half that at 15 degrees and nothing past 40: the pool of light must be brightest in the middle, fall off, and be dark 3 m out, in every renderer; and 3000 K must warm it."),
@@ -57,20 +59,26 @@ def renderers(b):
 
 blocks = parse(src)
 from_app = {b["name"]: b for b in parse(app_src)} if app_src else {}
+
+
+def short(line):
+    """Without the folder the lab worked in."""
+    return re.sub(r"/\S*/(source|built)/", "", re.sub(r"^LAB ", "", line))
+
+
 out = ["# Lab results (1.0.0-%s)" % REL, "",
        "Each check builds a scene with the program's own tools (the same calls the pages make), renders it with the renderers named, and measures the pictures. They are in `tests/dev/lab.gd`:", "",
        "```bash", "godot --path . -- --script tests/dev/lab.gd <check> <out folder> [godot] [eevee] [cycles]        # from the source",
        "./Oriel-1.0.0-%s-x86_64.AppImage -- --script /path/to/tests/dev/lab.gd <check> <out folder> [...]   # from the AppImage, with its own engines" % REL,
        "bash tests/dev/lab_all.sh                                                                             # all of them, one after another",
        "```", "",
-       "Run on the build machine (two processor cores, software rendering, no graphics card: the real-time renderer on Mesa's lavapipe, Eevee on Mesa's llvmpipe, Cycles on the processor) with the built-in engines (Blender 5.2.3 LTS): against the source as the work went on, then all of them again **from the rc5 AppImage itself**%s." % (
-           "" if len(from_app) >= len(blocks) else " for the checks that depend most on how the program is packed (its own engines, the library and the presets inside it, the noise the clouds are made of)"),
+       "Run on the build machine (two processor cores, software rendering, no graphics card: the real-time renderer on Mesa's lavapipe, Eevee on Mesa's llvmpipe, Cycles on the processor) with the built-in engines (Blender %s)%s." % (BLENDER, ", from the built program itself, laid out as in its packages, on an empty profile" if app_src == src else ": against the source as the work went on%s" % (", then again from the built program" if app_src else "")),
        "", RERUN, "",
        ]
 # Given the same results twice, the run was from the AppImage only.
 only_app = app_src != "" and app_src == src
 if only_app:
-    out += ["| Check | Renderers | From the AppImage |", "|---|---|---|"]
+    out += ["| Check | Renderers | From the built program |", "|---|---|---|"]
     for b in blocks:
         out.append("| %s | %s | %s |" % (TITLES.get(b["name"], (b["name"], ""))[0], renderers(b), result(b)))
 else:
@@ -83,7 +91,7 @@ out.append("")
 n_ok = sum(1 for b in blocks if b["state"] == "PASS")
 a_ok = sum(1 for b in from_app.values() if b["state"] == "PASS")
 if only_app:
-    out += ["%d of %d pass from the AppImage." % (n_ok, len(blocks)), "",
+    out += ["%d of %d pass from the built program." % (n_ok, len(blocks)), "",
             "The measurements below are that run. \"ok\" lines are checks; the others are what was measured.", ""]
 else:
     out += ["%d of %d pass from the source%s." % (n_ok, len(blocks), "; %d of %d from the AppImage" % (a_ok, len(from_app)) if from_app else ""), "",
@@ -94,7 +102,7 @@ for b in blocks:
     for l in b["lines"]:
         if l.startswith("LAB engine"):
             continue
-        out.append(re.sub(r"/\S*/scratchpad/", "", re.sub(r"^LAB ", "", l))[:400])
+        out.append(short(l)[:400])
     out += ["```", ""]
 if from_app and not only_app:
     out += ["## From the AppImage", "", "The same checks, started from `Oriel-1.0.0-%s-x86_64.AppImage` (mounted with FUSE, as on a desktop), on an empty profile, with the engines inside it." % REL, "", "```"]
@@ -102,7 +110,7 @@ if from_app and not only_app:
         out.append("== %s: %s" % (TITLES.get(b["name"], (b["name"], ""))[0], "passed" if b["state"] == "PASS" else "FAILED"))
         for l in b["lines"]:
             if l.startswith("LAB ok") or l.startswith("LAB FAIL") or l.startswith("LAB engine"):
-                out.append("   " + re.sub(r"/\S*/scratchpad/", "", re.sub(r"^LAB ", "", l))[:300])
+                out.append("   " + short(l)[:300])
     out += ["```", ""]
 open(dest, "w", encoding="utf-8").write("\n".join(out).rstrip("\n") + "\n")
 print("wrote", dest, "source %d/%d" % (n_ok, len(blocks)), "app %d/%d" % (a_ok, len(from_app)))
