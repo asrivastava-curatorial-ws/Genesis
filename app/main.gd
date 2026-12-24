@@ -143,7 +143,7 @@ func _start_services() -> void:
 	App.settings.changed.connect(_on_setting)
 	_apply_osc.call_deferred()
 	GnFileDialog.system_dialogs = bool(App.settings.get_value("system_file_dialogs", true))
-	print("Dependencies:\n" + Dependencies.report())
+	print("Dependencies:\n" + Dependencies.report(true))
 
 
 # The palette and the typeface from the settings, on the whole program.

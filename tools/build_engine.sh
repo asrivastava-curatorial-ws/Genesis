@@ -16,6 +16,7 @@ case "${1:-}" in linux|windows) TARGET="$1"; shift ;; esac
 if [ "$TARGET" = windows ]; then OUT="${1:-$HERE/build/engine-windows}"; else OUT="${1:-$HERE/build/engine}"; fi
 PY_VERSION=3.13          # the Python bpy 5.2 is built for
 BPY_VERSION=5.2.6        # Blender 5.2 LTS (fixes until 2028)
+BLENDER="5.2.6 LTS"      # what it calls itself; VERSION.txt says it to Oriel, which need not start it to ask
 ASSIMP_PY_VERSION=1.2.0  # Assimp's readers (BSD-3-Clause), Python bindings (MIT)
 IFCOPENSHELL_VERSION=0.9.0.post1   # IFC reader and geometry (LGPL-3.0-or-later)
 MSVC_VERSION=14.51.36231 # Windows only: Microsoft's C++ runtime, which not every computer has
@@ -113,6 +114,7 @@ TXT
 msvcp140*.dll, concrt140.dll, vcomp140.dll and vcruntime140*.dll in python/ are Microsoft's Visual C++
 runtime ($MSVC_VERSION, from the msvc-runtime package on PyPI), redistributed as Microsoft allows.
 TXT
+echo "$BLENDER" > "$OUT/VERSION.txt"
 # Python reads its modules compiled: done here, once, the engine starts in a
 # third of the time (it is not written beside a program that is installed for
 # everyone, nor into an AppImage). The compiled form is the same on every system.
@@ -122,6 +124,7 @@ MAKER="$(ls -d "$(uv python dir 2>/dev/null)"/cpython-$PY_VERSION.*-linux-x86_64
 echo "Compiled $(find "$OUT" -name "*.pyc" | wc -l) modules."
 if [ "$TARGET" = linux ]; then
 	PY="$OUT/python/bin/python3"
+	[ "$("$PY" -I -c "import bpy, sys; sys.stdout.write('BPY ' + bpy.app.version_string)" 2>/dev/null | sed -n 's/^.*BPY //p')" = "$BLENDER" ] || { echo "This Blender does not call itself $BLENDER."; exit 1; }
 	"$PY" -I -c "import bpy, sys; print('Engine ready: Blender', bpy.app.version_string, 'on Python', sys.version.split()[0])"
 	"$PY" -I -c "import assimp_py, ifcopenshell, pypdfium2; print('Readers: Assimp (assimp-py), IfcOpenShell', ifcopenshell.version, 'and PDFium')" 2>&1 | grep -v "No stream support"
 else

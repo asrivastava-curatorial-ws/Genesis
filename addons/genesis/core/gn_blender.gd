@@ -49,10 +49,14 @@ static func _locate() -> Dictionary:
 		var r := _probe(set_path)
 		if r.kind != "":
 			return r
-	# 2. The engine that comes with the program.
+	# 2. The engine that comes with the program. What it is stands in a file beside
+	# it: to start it only to ask would hold the window up, long the first time on
+	# Windows, which looks through every one of its libraries before it lets it run.
 	var bundled := bundled_python()
 	if bundled != "":
-		var r := _probe(bundled)
+		var noted := FileAccess.get_file_as_string(_engine_dir(bundled).path_join("VERSION.txt")).strip_edges() \
+			if FileAccess.file_exists(_engine_dir(bundled).path_join("VERSION.txt")) else ""
+		var r := _module(bundled, noted) if noted != "" else _probe(bundled)
 		if r.kind != "":
 			return r
 	# 3. A Blender on this computer.
@@ -87,6 +91,16 @@ static func bundled_python() -> String:
 	return ""
 
 
+# The folder an engine came in: the one with python/ in it.
+static func _engine_dir(python: String) -> String:
+	var d := python.get_base_dir()
+	return d.get_base_dir().get_base_dir() if d.get_file() == "bin" else d.get_base_dir()
+
+
+static func _module(program: String, version: String) -> Dictionary:
+	return {"kind": "module", "path": program, "version": version.get_slice(" ", 0), "label": "Built-in engines (Blender %s)" % version}
+
+
 ## What `program` is: Blender itself, or a Python that can import bpy.
 static func _probe(program: String) -> Dictionary:
 	var out := []
@@ -97,9 +111,7 @@ static func _probe(program: String) -> Dictionary:
 		var text := "\n".join(out)
 		var at := text.find("BPY ")
 		if code == 0 and at >= 0:
-			var v := text.substr(at + 4).strip_edges().get_slice("\n", 0).strip_edges()
-			return {"kind": "module", "path": program, "version": v.get_slice(" ", 0),
-				"label": "Built-in engines (Blender %s)" % v}
+			return _module(program, text.substr(at + 4).strip_edges().get_slice("\n", 0).strip_edges())
 		return {"kind": "", "path": "", "version": "", "label": ""}
 	var code := GnPaths.run(program, PackedStringArray(["--version"]), out, true)
 	var text := "\n".join(out)
