@@ -62,13 +62,12 @@ static func picture(title: String, about: String, tex: Texture2D, width: float, 
 
 ## A picture file made small enough for a card, or null.
 static func load_picture(file: String, width := 480) -> Texture2D:
+	# (One of the program's own: in a built program only the imported picture is there, not the file.)
+	if file.begins_with("res://"):
+		return load(file) as Texture2D if ResourceLoader.exists(file) else null
 	if not FileAccess.file_exists(file):
 		return null
-	var img: Image = null
-	if file.begins_with("res://") and ResourceLoader.exists(file):
-		var t := load(file) as Texture2D
-		return t
-	img = Image.load_from_file(file)
+	var img := Image.load_from_file(file)
 	if img == null or img.is_empty():
 		return null
 	if img.get_width() > width:
