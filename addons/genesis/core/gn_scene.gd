@@ -68,9 +68,17 @@ static func _saved_nodes(node: Node) -> Array[Node]:
 
 # A property change that merges with the previous one of the same name, so
 # dragging a slider is one undo step rather than a hundred.
-static func set_props(action: String, changes: Array) -> void:
+# `fresh`: nodes that come into the scene with it, as part of the same step.
+static func set_props(action: String, changes: Array, fresh: Array = []) -> void:
 	var ur := GnHost.undo_redo()
-	ur.create_action(action, UndoRedo.MERGE_ENDS, root())
+	var owner := root()
+	ur.create_action(action, UndoRedo.MERGE_ENDS if fresh.is_empty() else UndoRedo.MERGE_DISABLE, owner)
+	for node in fresh:
+		ur.add_do_method(owner, "add_child", node, true)
+		for n in _saved_nodes(node):
+			ur.add_do_property(n, "owner", owner)
+		ur.add_do_reference(node)
+		ur.add_undo_method(owner, "remove_child", node)
 	for c in changes:
 		var obj: Object = c[0]
 		ur.add_do_property(obj, c[1], c[2])

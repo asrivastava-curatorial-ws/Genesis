@@ -265,8 +265,9 @@ static func apply(key: String, v: Variant, undoable := true) -> void:
 
 
 ## Sets several creative values at once, as one undo step: {"time_of_day": 17.0, "sky": "Hazy", …}.
-## `also` is anything else that belongs to the same step, as [object, property, value].
-static func apply_many(values: Dictionary, action: String, also: Array = []) -> void:
+## `also` is anything else that belongs to the same step, as [object, property, value];
+## `fresh`, nodes that come into the scene with it.
+static func apply_many(values: Dictionary, action: String, also: Array = [], fresh: Array = []) -> void:
 	if not is_set_up():
 		return
 	var light := sun()
@@ -280,7 +281,7 @@ static func apply_many(values: Dictionary, action: String, also: Array = []) -> 
 	for key in values:
 		changes.append([_holder(key), "metadata/gn_" + key, values[key]])
 		changes.append_array(_air(key, values[key], env))
-	GnScene.set_props(action, changes)
+	GnScene.set_props(action, changes, fresh)
 	if values.has("bounce"):
 		keep_bounce()
 

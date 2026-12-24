@@ -60,6 +60,7 @@ static func apply(mood: String) -> bool:
 		values.erase("fog")
 	# The weather is part of the same step. (Dry and clear, unless the mood says otherwise; the wind stays.)
 	var also: Array = []
+	var fresh: Array = []
 	var node := GnWeather.node()
 	var wanted: Dictionary = m.get("weather", {})
 	if node or not wanted.is_empty():
@@ -67,14 +68,15 @@ static func apply(mood: String) -> bool:
 			node = Node3D.new()
 			node.name = "Weather"
 			node.set_meta(GnWeather.META, {})
-			GnScene.add_node(node, GnScene.root(), "Genesis: weather", "weather")
+			node.set_meta(GnScene.ROLE, "weather")
+			fresh.append(node)
 		var state: Dictionary = node.get_meta(GnWeather.META, {}).duplicate()
 		state.merge({"kind": "Clear", "wet": 0.0, "puddles": 0.0, "snow": 0.0}, true)
 		if str(state.get("season", "Summer")) == "Winter":
 			state["season"] = "Summer"
 		state.merge(wanted, true)
 		also.append([node, "metadata/" + GnWeather.META, state])
-	GnEnvironment.apply_many(values, "Genesis: %s light" % mood.to_lower(), also)
+	GnEnvironment.apply_many(values, "Genesis: %s" % (mood.to_lower() if mood.ends_with("light") else mood.to_lower() + " light"), also, fresh)
 	GnWeather.apply()
 	return true
 
