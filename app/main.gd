@@ -38,6 +38,7 @@ const Walkthrough := preload("res://app/runtime/walkthrough.gd")
 const Templates := preload("res://app/templates.gd")
 const GraphicsDialog := preload("res://app/ui/graphics_dialog.gd")
 const LibraryDialog := preload("res://app/ui/library_dialog.gd")
+const PressService := preload("res://app/runtime/press_service.gd")
 const LibraryService := preload("res://app/runtime/library_service.gd")
 const GnCameras := preload("res://addons/genesis/core/gn_cameras.gd")
 
@@ -130,6 +131,8 @@ func _start_services() -> void:
 	host.library_dir = str(App.settings.get_value("library_dir", ""))
 	App.library = LibraryService.new()
 	add_child(App.library)
+	App.press = PressService.new()
+	add_child(App.press)
 	var studio := PreviewStudio.new()
 	add_child(studio)
 	host.studio = studio

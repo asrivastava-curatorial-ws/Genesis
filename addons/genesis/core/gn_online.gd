@@ -20,6 +20,7 @@ extends RefCounted
 const GnDownload := preload("res://addons/genesis/core/gn_download.gd")
 const GnHost := preload("res://addons/genesis/core/gn_host.gd")
 const GnPaths := preload("res://addons/genesis/core/gn_paths.gd")
+const GnPress := preload("res://addons/genesis/core/gn_press.gd")
 const GnAssets := preload("res://addons/genesis/core/gn_assets.gd")
 const GnBlender := preload("res://addons/genesis/core/gn_blender.gd")
 
@@ -562,13 +563,14 @@ static func make_material(id: String, maps: Dictionary, tile_m: float, item: Dic
 	if maps.get("color") is Array:
 		var c: Array = maps.color
 		m.albedo_color = Color(float(c[0]), float(c[1]), float(c[2])).linear_to_srgb()
+	var press := GnPress.new()
 	for k in ["albedo", "normal", "roughness", "ao", "height"]:
 		if not maps.has(k) or not maps[k] is String:
 			continue
 		var img := Image.load_from_file(maps[k])
 		if img == null or img.is_empty():
 			continue
-		var tex := GnPaths.save_texture(img, tex_dir.path_join("%s.res" % k), 2048)
+		var tex := GnPaths.save_texture(img, tex_dir.path_join("%s.res" % k), 2048, press)
 		match k:
 			"albedo":
 				m.albedo_texture = tex

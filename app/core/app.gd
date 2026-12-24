@@ -21,6 +21,7 @@ static var projects: RefCounted
 static var host: RefCounted
 static var modules: Node
 static var library: Node
+static var press: Node               # keeps the graphics card's memory free (press_service.gd)
 static var main: Node
 
 
@@ -48,6 +49,7 @@ static func shutdown() -> void:
 		logger.shutdown()
 	modules = null
 	library = null
+	press = null
 	projects = null
 	scenes = null
 	host = null

@@ -112,7 +112,8 @@ static func texture_from_file(source: String, dir: String, _exact := false) -> T
 
 ## Saves `img` as a texture file at `dest` and returns it, loaded from there
 ## (so a scene that uses it refers to the file rather than carrying a copy).
-static func save_texture(img: Image, dest: String, max_side := 4096) -> Texture2D:
+## With a `press` (gn_press.gd) it is made small for the graphics card first.
+static func save_texture(img: Image, dest: String, max_side := 4096, press: RefCounted = null) -> Texture2D:
 	if img.is_compressed():
 		img.decompress()
 	if img.get_width() > max_side or img.get_height() > max_side:
@@ -120,6 +121,8 @@ static func save_texture(img: Image, dest: String, max_side := 4096) -> Texture2
 		img.resize(roundi(img.get_width() * s), roundi(img.get_height() * s), Image.INTERPOLATE_LANCZOS)
 	if not img.has_mipmaps():
 		img.generate_mipmaps()
+	if press:
+		img = press.squeeze(img)
 	var tex := ImageTexture.create_from_image(img)
 	DirAccess.make_dir_recursive_absolute(dest.get_base_dir())
 	if ResourceSaver.save(tex, dest, ResourceSaver.FLAG_COMPRESS) != OK:
