@@ -878,6 +878,22 @@ func _command_line() -> void:
 		print("GENESIS_E2E RESULT %s" % ("PASS" if failures == 0 else "FAIL"))
 		get_tree().quit(failures)
 		return
+	# Whether everything that comes with Oriel works on this computer: a report in
+	# the terminal, and in a file when one is named.
+	var ck := args.find("--check")
+	if ck >= 0:
+		var SelfCheck = load("res://app/runtime/self_check.gd")
+		var rows: Array = await SelfCheck.run(self, func(r): if r.has("now"): print("Trying %s…" % r.name))
+		var text: String = SelfCheck.report(rows)
+		print("\n%s\n" % text)
+		if ck + 1 < args.size() and not args[ck + 1].begins_with("--"):
+			var out := FileAccess.open(args[ck + 1], FileAccess.WRITE)
+			if out:
+				out.store_string(text + "\n")
+				out.close()
+		print("ORIEL_CHECK RESULT %s" % ("PASS" if SelfCheck.failures(rows) == 0 else "FAIL"))
+		get_tree().quit(SelfCheck.failures(rows))
+		return
 	var pr := args.find("--photoreal")
 	if pr >= 0 and pr + 2 < args.size():
 		var failures: int = await PhotorealTest.run(self, args[pr + 1], args[pr + 2], args)

@@ -113,10 +113,10 @@ static func is_busy() -> bool:
 
 
 ## Asks the engine what it can render on; with `timed`, also how fast each
-## is. Takes a few seconds (longer when timed), in a program of its own.
+## is, and with `eevee` whether Eevee draws. Takes a few seconds (longer when timed), in a program of its own.
 ## `progress` gets a line of words. Returns what known() returns from then on,
 ## with "error" when it could not be done.
-static func check(host: Node, timed := false, progress := Callable()) -> Dictionary:
+static func check(host: Node, timed := false, progress := Callable(), eevee := false) -> Dictionary:
 	if _busy:
 		return {"error": "The check is running already."}
 	var program := GnBlender.at_hand()
@@ -135,6 +135,8 @@ static func check(host: Node, timed := false, progress := Callable()) -> Diction
 		else ["-b", "--factory-startup", "--python", script, "--", result])
 	if timed:
 		args.append("--time")
+	if eevee:
+		args.append("--eevee")
 	var pid := OS.create_process(program, args)
 	var r := {}
 	if pid > 0:
@@ -156,6 +158,9 @@ static func check(host: Node, timed := false, progress := Callable()) -> Diction
 	if timed:
 		keep["gpu_s"] = float(r.get("gpu_s", -1.0))
 		keep["cpu_s"] = float(r.get("cpu_s", -1.0))
+	if eevee:
+		keep["eevee_s"] = float(r.get("eevee_s", -1.0))
+		keep["eevee_note"] = str(r.get("eevee_note", ""))
 	keep["key"] = _key()
 	App.settings.set_value("graphics", keep)
 	App.settings.save()

@@ -1,10 +1,11 @@
 """What Cycles can render on, on this computer, and how fast each is:
 
-    python oriel_check.py -- result.json [--time]
+    python oriel_check.py -- result.json [--time] [--eevee]
 
 Without --time it only lists the devices (a second or two). With it, the same
 small scene is rendered on the best graphics card and on the processor, and
-the seconds are written down. The result goes to result.json as it is found:
+the seconds are written down. With --eevee, Eevee draws it too ("eevee_s", or
+"eevee_note" when it could not). The result goes to result.json as it is found:
 
     {"state": "running"|"done"|"failed", "blender": "5.2.6",
      "devices": [{"type": "OPTIX", "name": "NVIDIA GeForce RTX 4070"}, ...],
@@ -22,7 +23,7 @@ import bpy
 
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
 OUT = args[0]
-R = {"state": "running", "blender": bpy.app.version_string, "devices": [], "best": "", "gpu_s": -1.0, "cpu_s": -1.0, "note": "Looking for graphics cards…"}
+R = {"state": "running", "blender": bpy.app.version_string, "devices": [], "best": "", "gpu_s": -1.0, "cpu_s": -1.0, "eevee_s": -1.0, "eevee_note": "", "note": "Looking for graphics cards…"}
 ORDER = ("OPTIX", "CUDA", "HIP", "ONEAPI", "METAL")
 SIZE = (640, 360)
 SAMPLES = 96
@@ -155,6 +156,27 @@ def main():
         # A quarter of the work, and four times the time: the processor is not kept busy for long.
         render(sc, 1)
         R["cpu_s"] = round(render(sc, SAMPLES // 4) * 4.0, 2)
+    if "--eevee" in args:
+        R["note"] = "Trying Eevee…"
+        save()
+        sc = scene()
+        sc.render.engine = "BLENDER_EEVEE"
+        sc.eevee.taa_render_samples = 16
+        path = sc.render.filepath
+        if os.path.exists(path):
+            os.remove(path)
+        try:
+            t = time.time()
+            bpy.ops.render.render(write_still=True)
+            took = round(time.time() - t, 2)
+            img = bpy.data.images.load(path)
+            px = [img.pixels[i] for i in range(0, len(img.pixels), 4099)]
+            if max(px) - min(px) < 0.02:
+                R["eevee_note"] = "its picture came out empty"
+            else:
+                R["eevee_s"] = took
+        except Exception as e:
+            R["eevee_note"] = str(e).strip() or type(e).__name__
     R["state"] = "done"
     R["note"] = ""
     save()

@@ -1,0 +1,121 @@
+# Tries the packages of a release on real computers: installs the Windows
+# installer on Windows, the .deb on Ubuntu, runs the AppImage, and with each
+# the program's self-test and a check of everything that comes with it
+# (a Cycles render, a film, a PDF, a DWG). It builds nothing and changes
+# nothing: green means the files people download work.
+#
+# Runs when a release is published, or by hand: Actions > Try the packages > Run workflow.
+name: Try the packages
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The release's tag, e.g. v1.0.0-rc7"
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+
+jobs:
+  windows:
+    name: Windows installer
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Fetch it
+        shell: bash
+        run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "*windows-x64-setup.exe" --pattern "*windows-x64-setup.exe.sha256" && sha256sum -c *.sha256
+      - name: Install it, without a word
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem *setup.exe)[0].FullName
+          $p = Start-Process -Wait -PassThru $setup -ArgumentList '/S'
+          if ($p.ExitCode -ne 0) { throw "The installer ended with $($p.ExitCode)" }
+          $dir = "$env:LOCALAPPDATA\Programs\Oriel"
+          Get-ChildItem $dir
+          if (-not (Test-Path "$dir\Oriel.exe")) { throw "Nothing was installed in $dir" }
+      - name: Self-test
+        shell: pwsh
+        run: |
+          & "$env:LOCALAPPDATA\Programs\Oriel\Oriel.console.exe" --headless -- --smoke --expect-library 2>&1 | Tee-Object smoke.txt | Select-String 'GENESIS_SMOKE|SCRIPT ERROR'
+          if (-not (Select-String -Quiet 'GENESIS_SMOKE RESULT PASS' smoke.txt)) { throw "The self-test did not pass" }
+      - name: Everything that comes with it
+        shell: pwsh
+        run: |
+          & "$env:LOCALAPPDATA\Programs\Oriel\Oriel.console.exe" --headless -- --check check.txt 2>&1 | Tee-Object check_log.txt | Out-Null
+          Get-Content check.txt
+          if (-not (Select-String -Quiet 'ORIEL_CHECK RESULT PASS' check_log.txt)) { throw "Something that comes with it does not work" }
+      - name: Uninstall it
+        shell: pwsh
+        run: |
+          $dir = "$env:LOCALAPPDATA\Programs\Oriel"
+          Start-Process -Wait "$dir\Uninstall.exe" -ArgumentList '/S'
+          Start-Sleep 20
+          if (Test-Path "$dir\Oriel.exe") { throw "It is still there" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-reports
+          path: |
+            smoke.txt
+            check.txt
+            check_log.txt
+
+  ubuntu:
+    name: ${{ matrix.what }}
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [".deb on Ubuntu 22.04", ".deb on Ubuntu 24.04", "AppImage on Ubuntu 24.04"]
+        include:
+          - what: ".deb on Ubuntu 22.04"
+            os: ubuntu-22.04
+            file: "oriel_*_amd64.deb"
+          - what: ".deb on Ubuntu 24.04"
+            os: ubuntu-24.04
+            file: "oriel_*_amd64.deb"
+          - what: "AppImage on Ubuntu 24.04"
+            os: ubuntu-24.04
+            file: "Oriel-*-x86_64.AppImage"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - name: Fetch it
+        run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "${{ matrix.file }}" --pattern "${{ matrix.file }}.sha256" && sha256sum -c *.sha256
+      - name: Install it
+        run: |
+          sudo apt-get update -q
+          if ls *.deb > /dev/null 2>&1; then
+            sudo apt-get install -y ./oriel_*_amd64.deb mesa-vulkan-drivers
+            echo "ORIEL=oriel" >> "$GITHUB_ENV"
+          else
+            sudo apt-get install -y mesa-vulkan-drivers libegl1 libgl1 libgomp1
+            chmod +x Oriel-*.AppImage
+            echo "APPIMAGE_EXTRACT_AND_RUN=1" >> "$GITHUB_ENV"
+            echo "ORIEL=$(ls $PWD/Oriel-*.AppImage)" >> "$GITHUB_ENV"
+          fi
+      - name: Self-test
+        run: |
+          "$ORIEL" --headless -- --smoke --expect-library > smoke.txt 2>&1 || true
+          grep -E "GENESIS_SMOKE|SCRIPT ERROR" smoke.txt
+          grep -q "GENESIS_SMOKE RESULT PASS" smoke.txt
+      - name: Everything that comes with it
+        run: |
+          "$ORIEL" --headless -- --check "$PWD/check.txt" > check_log.txt 2>&1 || true
+          cat check.txt
+          grep -q "ORIEL_CHECK RESULT PASS" check_log.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reports ${{ matrix.os }} ${{ endsWith(matrix.file, 'deb') && 'deb' || 'appimage' }}
+          path: |
+            smoke.txt
+            check.txt
+            check_log.txt
