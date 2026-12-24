@@ -173,10 +173,11 @@ static func option(parent: Control, text: String, items: Array, chosen: Callable
 	var l := Label.new()
 	l.text = text
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	l.size_flags_stretch_ratio = 0.8
+	l.size_flags_stretch_ratio = 0.45
 	var o := OptionButton.new()
 	o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	o.clip_text = true
+	o.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	o.fit_to_longest_item = false
 	for item in items:
 		o.add_item(str(item))

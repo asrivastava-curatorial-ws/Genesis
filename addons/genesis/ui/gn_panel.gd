@@ -198,6 +198,9 @@ func _enter_tree() -> void:
 		_sel.selection_changed.connect(refresh)
 	if not _files.filesystem_changed.is_connected(_assets.refresh):
 		_files.filesystem_changed.connect(_assets.refresh)
+	_steps_done = GnHost.undo_redo()
+	if _steps_done and _steps_done.has_signal("changed") and not _steps_done.changed.is_connected(_on_change):
+		_steps_done.changed.connect(_on_change)
 
 
 func _ready() -> void:
@@ -212,8 +215,11 @@ func _exit_tree() -> void:
 		_sel.selection_changed.disconnect(refresh)
 	if _files and _files.filesystem_changed.is_connected(_assets.refresh):
 		_files.filesystem_changed.disconnect(_assets.refresh)
+	if _steps_done and _steps_done.has_signal("changed") and _steps_done.changed.is_connected(_on_change):
+		_steps_done.changed.disconnect(_on_change)
 	_sel = null
 	_files = null
+	_steps_done = null
 
 
 ## The program has its own way between pages (modes and steps): the strip of
@@ -240,9 +246,22 @@ static func modes_of(section: String) -> Array:
 # The open page's lines for messages: shown while they have something to say.
 var _messages: Array[Label] = []
 var _look_again := 0.0
+var _steps_done: Object             # the undo history
+var _stale := false
+
+
+# Something has been changed, or taken back: the open page shows it, once the mouse is let go.
+func _on_change() -> void:
+	_stale = true
 
 
 func _process(delta: float) -> void:
+	if _stale and is_visible_in_tree() and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_stale = false
+		var open := page_named(current_section())
+		var focus := get_viewport().gui_get_focus_owner()
+		if open and open != _assets and open.has_method("refresh") and not (focus is LineEdit and open.is_ancestor_of(focus)):
+			open.refresh()
 	_look_again -= delta
 	if _look_again > 0.0 or not is_visible_in_tree():
 		return
@@ -322,9 +341,10 @@ func current_section() -> String:
 
 # Pages re-read the scene. The asset library is left out: it follows the
 # filesystem, not the selection, and rescanning it on every click is waste.
+# Two that take a moment wait until they are opened.
 func refresh() -> void:
 	for page in _pages:
-		if page != _assets and page.has_method("refresh"):
+		if page != _assets and page.has_method("refresh") and (page.is_visible_in_tree() or not str(page.name) in ["Landscape", "Movie"]):
 			page.refresh()
 	var shown := page_named(current_section())
 	if shown:

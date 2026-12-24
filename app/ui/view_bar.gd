@@ -107,6 +107,9 @@ func _arrange() -> void:
 	var one_line := a.x + b.x + MARGIN * 3.0 <= size.x
 	looks.position = Vector2(size.x - b.x - MARGIN, MARGIN) if one_line else Vector2(MARGIN, MARGIN * 1.6 + a.y)
 	looks.size = b
+	# What a tool has to say in the 3D view goes under them.
+	if view:
+		view.top_room = foot() + 8.0
 
 
 ## How far down the bars reach: what else floats over the view starts below.

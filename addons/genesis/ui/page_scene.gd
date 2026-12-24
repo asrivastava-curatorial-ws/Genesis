@@ -85,7 +85,7 @@ func _init() -> void:
 	# (One under another: a row would have to break the longer names.)
 	GnUi.button(big, "Count the scene", _count_scene, "gauge")
 	GnUi.button(big, "Show selection as boxes", func(): _stand_in(true), "kind_model").tooltip_text = "Heavy things as plain boxes in the 3D view while you work around them; every render shows them in full"
-	GnUi.button(big, "…in full again", func(): _stand_in(false))
+	GnUi.button(big, "Show them in full again", func(): _stand_in(false))
 	var lods := GnUi.button(big, "Lighten the project's models", _lighten, "layers_2")
 	lods.tooltip_text = "Gives the heavy models this project keeps lighter versions of themselves, which the 3D view draws when they are small on the screen. Models brought in from now on get them by themselves."
 

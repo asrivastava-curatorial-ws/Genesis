@@ -25,15 +25,23 @@ var _blender: GnPathField
 var _palettes := {}
 var _typeface: OptionButton
 var _everything: CheckButton
+var _scroll: ScrollContainer
 
 
 func _init() -> void:
 	title = "Preferences"
 	ok_button_text = "Close"
 	min_size = Vector2i(680, 0)
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(_scroll)
+	var edge := MarginContainer.new()          # (room for the scroll bar)
+	edge.add_theme_constant_override("margin_right", 12)
+	edge.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(edge)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 8)
-	add_child(col)
+	edge.add_child(col)
 	# Interface.
 	_heading(col, "How it looks")
 	var grid := _form(col)
@@ -228,6 +236,10 @@ func ask() -> void:
 		projects = ProjectService.default_projects_dir()
 	_projects.path = projects
 	_blender.path = str(App.settings.get_value("blender_path", ""))
+	# As tall as what is in it, or as the window lets it be.
+	var room := (get_parent() as Node).get_viewport().get_visible_rect().size.y - 180.0
+	_scroll.custom_minimum_size.y = minf(_scroll.get_child(0).get_combined_minimum_size().y, room)
+	reset_size()
 	popup_centered()
 
 

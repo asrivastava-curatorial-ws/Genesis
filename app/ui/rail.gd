@@ -6,7 +6,7 @@ extends PanelContainer
 
 const GnIcons := preload("res://addons/genesis/ui/gn_icons.gd")
 const GnPanel := preload("res://addons/genesis/ui/gn_panel.gd")
-const WIDTH := 92
+const WIDTH := 98
 
 ## A step was pressed; `again` when it was open already.
 signal step_picked(step: String, again: bool)
@@ -89,7 +89,7 @@ static func make_button(text: String, icon: String, tip: String) -> Button:
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 	b.theme_type_variation = &"RailButton"
-	b.custom_minimum_size = Vector2(82, 60)
+	b.custom_minimum_size = Vector2(88, 60)
 	b.focus_mode = Control.FOCUS_NONE
 	b.tooltip_text = tip
 	return b

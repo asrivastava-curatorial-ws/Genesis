@@ -95,6 +95,8 @@ static func release(tree: SceneTree) -> void:
 # throws something away is red, without each dialog having to say so.
 static func _on_node_added(node: Node) -> void:
 	if node is AcceptDialog:
+		# (Nothing behind the round corners.)
+		(node as AcceptDialog).transparent_bg = true
 		_style_dialog.call_deferred(node)
 
 
