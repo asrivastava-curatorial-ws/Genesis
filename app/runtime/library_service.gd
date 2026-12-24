@@ -35,6 +35,7 @@ var _queue: Array = []
 var _workers := 0
 var _stop := false
 var _down := {}
+var _missing: Array = []           # what could not even be listed: a source that is away
 var _began := 0
 var _done_at_start := 0
 
@@ -73,6 +74,7 @@ func start(which: String) -> void:
 		_finish()
 		return
 	_queue = plan.items
+	_missing = plan.errors
 	total = _queue.size()
 	if total == 0:
 		var why := " ".join(PackedStringArray(plan.errors)) if not plan.errors.is_empty() else "There was nothing to fetch."
@@ -141,10 +143,13 @@ func _finish() -> void:
 	state = ""
 	_stop = false
 	if total > 0:
-		_remember(whole and _down.is_empty())
+		_remember(whole and _down.is_empty() and _missing.is_empty())
 		if App.main and done > _done_at_start:
 			App.main.library_changed()
-	if whole and _down.is_empty():
+	if whole and _down.is_empty() and not _missing.is_empty():
+		line = " ".join(PackedStringArray(_missing))
+		App.notify.warning("%d things are ready, but not the whole library." % done, line + " Carry on later to get the rest.")
+	elif whole and _down.is_empty():
 		line = ""
 		App.notify.success("The library is ready: %d things to use." % done,
 			"Models are under Objects, materials under Materials, skies under Light." + (" %d could not be fetched; get it again to try those." % failed.size() if not failed.is_empty() else ""))

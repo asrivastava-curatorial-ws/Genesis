@@ -373,7 +373,7 @@ static func _ph_get(item: Dictionary, res: String, host: Node, progress: Callabl
 			var dims = item.get("dimensions", [])
 			if dims is Array and dims.size() >= 1 and float(dims[0]) > 0.0:
 				tile = float(dims[0]) / 1000.0
-			return {"result": make_material(str(item.id), maps, tile, item), "files": maps.values()}
+			return {"result": await _aside(make_material.bind(str(item.id), maps, tile, item)), "files": maps.values()}
 		"models":
 			var g: Dictionary = files.get("gltf", {})
 			var f := _pick(g, res, ["gltf"])
@@ -399,11 +399,22 @@ static func _ph_get(item: Dictionary, res: String, host: Node, progress: Callabl
 				if PH_CATEGORY.has(str(c)):
 					cat = PH_CATEGORY[str(c)]
 					break
-			var add := GnAssets.add_to_user_library(main, cat, str(item.name), _licence_record(item))
+			var add: Dictionary = await _aside(GnAssets.add_to_user_library.bind(main, cat, str(item.name), _licence_record(item)))
 			if str(add.error) != "" and not str(add.error).contains("already has"):
 				return {"error": add.error}
 			return {"result": add.path, "files": got}
 	return {"error": "Unknown kind."}
+
+
+# Does a slow piece of work (reading large pictures, converting a model) beside
+# the program rather than in it, so the 3D view keeps moving meanwhile.
+static func _aside(job: Callable) -> Variant:
+	var got := []
+	var task := WorkerThreadPool.add_task(func(): got.append(job.call()), false, "Oriel library")
+	while not WorkerThreadPool.is_task_completed(task):
+		await (Engine.get_main_loop() as SceneTree).process_frame
+	WorkerThreadPool.wait_for_task_completion(task)
+	return got[0]
 
 
 ## The file of a resolution and format from Poly Haven's file tree,
@@ -530,7 +541,7 @@ static func _bk_get(item: Dictionary, host: Node, progress: Callable) -> Diction
 					maps[k] = str(c[k])
 			if maps.is_empty() and c.get("color") is Array:
 				maps["color"] = c.color
-			return {"result": make_material(GnAssets.file_name_for(str(item.name)), maps, float(c.get("tile", 2.0)), item), "files": [file]}
+			return {"result": await _aside(make_material.bind(GnAssets.file_name_for(str(item.name)), maps, float(c.get("tile", 2.0)), item)), "files": [file]}
 	return {"error": "Unknown kind."}
 
 
@@ -689,6 +700,8 @@ static func is_unreachable(error: String) -> bool:
 static func get_starter_pack(size: String, host: Node, progress := Callable(), cancelled := Callable()) -> Dictionary:
 	var planned := await plan_pack(size, host, cancelled)
 	var plan: Array = planned.items
+	if cancelled.is_valid() and cancelled.call():
+		return {"done": 0, "failed": [], "stopped": true, "total": plan.size()}
 	if progress.is_valid():
 		for e in planned.errors:
 			progress.call(0, 0, e)

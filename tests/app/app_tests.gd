@@ -6,6 +6,7 @@ extends SceneTree
 # Prints "APP_TEST RESULT PASS" when every check passed.
 
 const App := preload("res://app/core/app.gd")
+const Workspace := preload("res://app/ui/workspace.gd")
 const SettingsService := preload("res://app/core/settings_service.gd")
 const LogService := preload("res://app/core/log_service.gd")
 const NotifyService := preload("res://app/core/notify_service.gd")
@@ -75,7 +76,7 @@ func _settings() -> void:
 	var file := _tmp + "/settings.json"
 	var s := SettingsService.new(file)
 	check(s.get_value("ui_scale") == 1.0, "settings: default UI scale is 1.0")
-	check(s.get_value("layout/panel_offset") == -60, "settings: nested default reachable by path")
+	check(s.get_value("layout/panel_offset") == Workspace.DEFAULT_PANEL_OFFSET, "settings: nested default reachable by path")
 	s.set_value("ui_scale", 1.5)
 	s.set_value("layout/panel_offset", -120)
 	s.set_value("blender_path", "/opt/blender/blender")
@@ -113,12 +114,12 @@ func _settings() -> void:
 	check(b.get_value("ui_scale") == 1.0, "settings: defaults are used after that")
 	var odd := _tmp + "/odd.json"
 	f = FileAccess.open(odd, FileAccess.WRITE)
-	f.store_string('{"ui_scale": 99, "recent_projects": "not a list", "layout": {"panel_visible": 7}, "unknown": 1}')
+	f.store_string('{"ui_scale": 99, "recent_projects": "not a list", "layout": {"pages_visible": 7}, "unknown": 1}')
 	f.close()
 	var o := SettingsService.new(odd)
 	o.load_from_disk()
 	check(o.get_value("ui_scale") == 3.0, "settings: UI scale is clamped")
-	check(o.get_value("recent_projects") == [] and o.get_value("layout/panel_visible") == true, "settings: wrong-typed values are ignored")
+	check(o.get_value("recent_projects") == [] and o.get_value("layout/pages_visible") == true, "settings: wrong-typed values are ignored")
 	check(o.get_value("unknown") == null, "settings: unknown keys are dropped")
 
 

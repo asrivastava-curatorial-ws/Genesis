@@ -1,11 +1,14 @@
 """Fixtures for tests/app/online_tests.gd: a stand-in for Poly Haven's API
-(lists, file trees with MD5s) and the small files it points at.
-    python3 tests/make_online_fixtures.py <folder> <port>"""
+(lists, file trees with MD5s) and the small files it points at. With "many",
+eight of each kind and 130 ambientCG materials (on two pages), for
+tests/app/library_tests.gd.
+    python3 tests/make_online_fixtures.py <folder> <port> [many]"""
 import hashlib
 import json
 import os
 import struct
 import sys
+import zipfile
 import zlib
 
 root, port = sys.argv[1], int(sys.argv[2])
@@ -64,4 +67,35 @@ json.dump({"Diffuse": {"2k": {"png": entry("test_brick_diff_2k.png")}}, "nor_gl"
 g = entry("test_chair_2k.gltf")
 g["include"] = {"test_chair.bin": entry("test_chair.bin"), "textures/test_chair_diff.png": entry("test_chair_diff.png")}
 json.dump({"gltf": {"2k": {"gltf": g}}}, open(os.path.join(files, "ph_files_test_chair.json"), "w"))
+
+if len(sys.argv) > 3 and sys.argv[3] == "many":
+    import shutil
+    lists = {"hdris": {}, "textures": {}, "models": {}}
+    for i in range(8):
+        for kind, what, cats in (("hdris", "sky", ["skies"]), ("textures", "wall", ["brick"]), ("models", "chair", ["furniture"])):
+            name = "many_%s_%d" % (what, i)
+            lists[kind][name] = {"name": "%s %d" % (what.title(), i), "categories": cats, "tags": [], "authors": {"D. Tester": "All"}, "download_count": 100 - i}
+            source = json.load(open(os.path.join(files, "ph_files_%s.json" % {"sky": "test_sky", "wall": "test_brick", "chair": "test_chair"}[what])))
+            # Each has files of its own, so each is fetched.
+            text = json.dumps(source)
+            for f in ("test_sky_2k.hdr", "test_brick_diff_2k.png", "test_brick_nor_gl_2k.png", "test_brick_rough_2k.png", "test_chair_2k.gltf"):
+                if f in text:
+                    shutil.copy(os.path.join(files, f), os.path.join(files, name + "_" + f))
+                    text = text.replace("/files/" + f, "/files/" + name + "_" + f)
+            open(os.path.join(files, "ph_files_%s.json" % name), "w").write(text)
+    for t, d in lists.items():
+        json.dump(d, open(os.path.join(files, "ph_assets_%s.json" % t), "w"))
+    jpg = os.path.join(files, "acg.png")
+    png(jpg, (90, 110, 130))
+    for page in range(3):
+        assets = []
+        for i in range(page * 100, min((page + 1) * 100, 130)):
+            name = "Many%03d" % i
+            if i < 12 or i == 129:
+                with zipfile.ZipFile(os.path.join(files, name + ".zip"), "w") as z:
+                    for m in ("Color", "NormalGL", "Roughness"):
+                        z.write(jpg, "%s_1K-JPG_%s.png" % (name, m))
+            assets.append({"id": name, "title": name, "dimensions": {"x": 150, "y": 150}, "tags": ["concrete"],
+                           "downloads": [{"attribute": "1K-JPG", "url": base + name + ".zip"}, {"attribute": "2K-JPG", "url": base + name + ".zip"}]})
+        json.dump({"assets": assets}, open(os.path.join(files, "acg_assets_%d.json" % page), "w"))
 print("fixtures in", files)
