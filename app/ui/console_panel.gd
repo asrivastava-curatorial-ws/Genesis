@@ -9,8 +9,7 @@ const LogService := preload("res://app/core/log_service.gd")
 const GnIcons := preload("res://addons/genesis/ui/gn_icons.gd")
 const GnUi := preload("res://addons/genesis/ui/gn_ui.gd")
 
-const COLOURS := ["#c9d1d9", "#d29922", "#f85149"]
-const QUIET := "#6e7681"
+const P := preload("res://addons/genesis/ui/gn_palette.gd")
 
 var _text: RichTextLabel
 var _filter: OptionButton
@@ -24,20 +23,19 @@ func _init() -> void:
 	col.add_theme_constant_override("separation", 0)
 	add_child(col)
 	var header := PanelContainer.new()
-	header.theme_type_variation = &"PanelHeader"
+	header.theme_type_variation = &"SectionBar"
 	col.add_child(header)
 	var bar := HBoxContainer.new()
 	header.add_child(bar)
 	var title := Label.new()
-	title.text = "CONSOLE"
-	title.theme_type_variation = &"PageTitle"
+	title.text = "Console"
+	title.theme_type_variation = &"SectionLabel"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.add_child(title)
 	_filter = OptionButton.new()
 	for item in ["Everything", "Warnings and errors", "Errors only"]:
 		_filter.add_item(item)
 	_filter.item_selected.connect(_on_filter)
-	_filter.add_theme_font_size_override("font_size", 12)
 	_filter.tooltip_text = "Which messages to show"
 	bar.add_child(_filter)
 	GnUi.tool_button(bar, "copy", "Copy the recent log to the clipboard", _copy)
@@ -57,6 +55,11 @@ func _init() -> void:
 	_text.selection_enabled = true
 	_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	pad.add_child(_text)
+
+
+# Plain lines, warnings, errors.
+static func _colours() -> Array:
+	return ["#" + P.SOFT.to_html(false), "#" + P.WARN.to_html(false), "#" + P.BAD.to_html(false)]
 
 
 func _ready() -> void:
@@ -106,9 +109,9 @@ func _rebuild() -> void:
 
 
 func _add(entry: Dictionary) -> void:
-	var colour: String = COLOURS[clampi(int(entry.level), 0, 2)]
-	var where: String = "  [color=%s](%s)[/color]" % [QUIET, _text_safe(GnUi.friendly_path(str(entry.where)))] if entry.where != "" else ""
-	_text.append_text("[color=%s]%s[/color]  [color=%s]%s[/color]%s\n" % [QUIET, entry.time, colour,
+	var colour: String = _colours()[clampi(int(entry.level), 0, 2)]
+	var where: String = "  [color=%s](%s)[/color]" % [P.DIM.to_html(false), _text_safe(GnUi.friendly_path(str(entry.where)))] if entry.where != "" else ""
+	_text.append_text("[color=%s]%s[/color]  [color=%s]%s[/color]%s\n" % [P.DIM.to_html(false), entry.time, colour,
 		_text_safe(_readable(str(entry.text))), where])
 
 

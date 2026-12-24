@@ -53,7 +53,7 @@ static func defaults() -> Dictionary:
 		"osc_port": 9000,
 		"layout": {
 			"pages_visible": true, "scene_visible": true, "tray_visible": true, "console_visible": false, "timeline_visible": false,
-			"pages_offset": 24, "panel_offset": -14, "tray_offset": -44, "scene_offset": 0, "grid": false,
+			"pages_offset": 0, "panel_offset": -14, "tray_offset": -44, "scene_offset": 0, "grid": false,
 		},
 		"window": {"maximized": false, "width": 0, "height": 0, "x": 0, "y": 0},
 	}

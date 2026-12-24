@@ -89,7 +89,7 @@ func _init() -> void:
 
 	var land := GnUi.section(self, "Terrain and water", "Ground with hills, ponds, a river, the sea", true)
 	GnUi.button(land, "Add terrain", _add_terrain, "kind_terrain").tooltip_text = "Ground you can shape and paint; it replaces the flat ground"
-	var row := HBoxContainer.new()
+	var row := HFlowContainer.new()
 	for k in ["Pond", "Pool", "River", "Ocean"]:
 		GnUi.button(row, k, _add_water.bind(k))
 	land.add_child(row)

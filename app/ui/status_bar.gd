@@ -90,14 +90,19 @@ func text_of(key: String) -> String:
 
 
 func show_scene(scene_name: String, dirty: bool, picked: String) -> void:
-	_items.scene.text = scene_name if scene_name != "" else "No scene open"
+	_items.scene.text = _short(scene_name) if scene_name != "" else "No scene open"
+	_items.scene.tooltip_text = "The open project and scene: %s" % scene_name
 	for k in ["saved", "picked"]:
 		_items[k].visible = scene_name != ""
 	var saved: Button = _items.saved
 	saved.text = "Unsaved changes" if dirty else "Saved"
 	saved.icon = GnIcons.get_icon("dot" if dirty else "check", 14)
 	saved.add_theme_color_override("icon_normal_color", P.WARN if dirty else P.GOOD)
-	_items.picked.text = picked
+	_items.picked.text = _short(picked)
+
+
+static func _short(text: String, most := 30) -> String:
+	return text if text.length() <= most else text.substr(0, most - 1) + "…"
 
 
 func say_hint(text: String) -> void:

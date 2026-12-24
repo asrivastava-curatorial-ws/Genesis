@@ -38,6 +38,10 @@ var _busy := false
 
 func _init() -> void:
 	name = "Online"
+	if not GnHost.supports("editor"):
+		var all := GnUi.primary(self, "The whole library in one click…", func(): GnHost.start_tool("library"), "download")
+		all.tooltip_text = "Materials, skies and models from Poly Haven and ambientCG, fetched while you work"
+		GnUi.heading(self, "Or one thing at a time")
 	_source = GnUi.option(self, "From", SOURCES.keys(), func(_t): _changed_source())
 	_kind = GnUi.option(self, "What", KINDS.keys(), func(_t): _search())
 	var row := GnUi.row(self)
@@ -74,6 +78,12 @@ func _init() -> void:
 	_stop = GnUi.button(self, "Stop", func(): _cancel = true, "stop")
 	_stop.visible = false
 	_status = GnUi.note(self, "")
+	if not GnHost.supports("editor"):
+		_pack = OptionButton.new()
+		_pack_button = Button.new()
+		GnUi.note(self, "Poly Haven and ambientCG: CC0. BlendKit: the licence shown with each; its account is free.")
+		_changed_source()
+		return
 	GnUi.heading(self, "Starter pack")
 	GnUi.note(self, "The most useful free skies, materials and models in one go. Everything is kept; stop at any time and carry on later, nothing is downloaded twice. With BlendKit connected and logged in, its best free models and materials come too.")
 	_pack = GnUi.option(self, "Size", PACKS.keys(), func(_t): pass)

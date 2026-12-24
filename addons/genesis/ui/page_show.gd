@@ -65,7 +65,7 @@ func _init() -> void:
 	_screens.auto_height = true
 	live.add_child(_screens)
 	_source = GnUi.option(live, "Source", SOURCES.map(func(s): return s[0]), _source_changed)
-	_port = _spin_row("Port", 1, 65535, 1, GnLiveVideo.DEFAULT_SRT_PORT)
+	_port = _spin_row("Port", 1, 65535, 1, GnLiveVideo.DEFAULT_SRT_PORT, live)
 	var pick_row := HBoxContainer.new()
 	_pick = OptionButton.new()
 	_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -94,16 +94,16 @@ func _init() -> void:
 	_cues.custom_minimum_size = Vector2(0, 120)
 	_cues.item_selected.connect(_cue_selected)
 	cues.add_child(_cues)
-	_name = _line_row("Name", "Walk-in")
-	_fade = _spin_row("Fade (s)", 0.0, 600.0, 0.1, 3.0)
+	_name = _line_row("Name", "Walk-in", cues)
+	_fade = _spin_row("Fade (s)", 0.0, 600.0, 0.1, 3.0, cues)
 	_camera = GnUi.option(cues, "Watch from", [], func(_t): pass)
 	_send_on = CheckBox.new()
 	_send_on.text = "Also send a command"
 	cues.add_child(_send_on)
 	_target = GnUi.option(cues, "To", CueList.TARGETS, _target_changed)
-	_host = _line_row("Host", "127.0.0.1")
-	_send_port = _spin_row("Port", 1, 65535, 1, CueList.DECKBOY_PORT)
-	_message = _line_row("Command", "GO")
+	_host = _line_row("Host", "127.0.0.1", cues)
+	_send_port = _spin_row("Port", 1, 65535, 1, CueList.DECKBOY_PORT, cues)
+	_message = _line_row("Command", "GO", cues)
 	var rec := HFlowContainer.new()
 	GnUi.button(rec, "Record new cue", _record)
 	GnUi.button(rec, "Re-record", _rerecord)
@@ -114,7 +114,7 @@ func _init() -> void:
 	GnUi.button(order, "Move down", _move.bind(1))
 	GnUi.button(order, "Test the command", _test_send)
 	cues.add_child(order)
-	var run := HBoxContainer.new()
+	var run := HFlowContainer.new()
 	var go := GnUi.primary(run, "GO", _go, "play")
 	go.custom_minimum_size = Vector2(90, 40)
 	go.add_theme_font_size_override("font_size", 20)
@@ -146,7 +146,7 @@ func refresh() -> void:
 		if n.get_path() in picked or (picked.is_empty() and GnHost.selected_nodes().has(n)):
 			_screens.select(i, false)
 	if _screens.item_count == 0:
-		_empty_hint(_screens, "No screens yet: add one on Set")
+		_empty_hint(_screens, "No screens yet: add one under Pieces")
 	# Cameras.
 	var chosen := _camera.get_item_text(_camera.selected) if _camera.selected >= 0 else ""
 	_camera.clear()
@@ -512,7 +512,7 @@ func _open_window() -> void:
 	_window.popup_centered(Vector2i(1280, 720))
 
 
-func _spin_row(text: String, lo: float, hi: float, step: float, value: float) -> SpinBox:
+func _spin_row(text: String, lo: float, hi: float, step: float, value: float, into: Control) -> SpinBox:
 	var row := HBoxContainer.new()
 	var l := Label.new()
 	l.text = text
@@ -524,11 +524,11 @@ func _spin_row(text: String, lo: float, hi: float, step: float, value: float) ->
 	s.step = step
 	s.value = value
 	row.add_child(s)
-	add_child(row)
+	into.add_child(row)
 	return s
 
 
-func _line_row(text: String, value: String) -> LineEdit:
+func _line_row(text: String, value: String, into: Control) -> LineEdit:
 	var row := HBoxContainer.new()
 	var l := Label.new()
 	l.text = text
@@ -538,5 +538,5 @@ func _line_row(text: String, value: String) -> LineEdit:
 	e.text = value
 	e.custom_minimum_size = Vector2(150, 0)
 	row.add_child(e)
-	add_child(row)
+	into.add_child(row)
 	return e

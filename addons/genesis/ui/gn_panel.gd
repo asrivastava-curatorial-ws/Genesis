@@ -99,7 +99,7 @@ var _files: Object
 
 
 func _init() -> void:
-	custom_minimum_size = Vector2(300, 0)
+	custom_minimum_size = Vector2(326, 0)
 	add_theme_constant_override("separation", 0)
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -167,7 +167,8 @@ func _init() -> void:
 		var scroll := ScrollContainer.new()
 		scroll.name = page.name
 		scroll.theme_type_variation = &"PageScroll"
-		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		# (A page never makes the panel wider: the 3D view beside it would jump from page to page.)
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		scroll.add_child(page)

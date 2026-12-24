@@ -107,7 +107,7 @@ func _init() -> void:
 	# The edit: how the shots join, what is written over them, the music.
 	var join := GnUi.section(self, "Transitions and music", "How shots join, fades and music")
 	_edit_note = GnUi.note(join, "")
-	_trans = GnUi.option(join, "Selected shot comes in with", GnFilm.TRANSITIONS, func(_t): _save_transition())
+	_trans = GnUi.option(join, "Comes in with", GnFilm.TRANSITIONS, func(_t): _save_transition())
 	_trans_s = GnUi.slider(join, "Taking", 0.2, 5.0, 0.1, func(_v): _save_transition(), func(v): return "%.1f s" % v)
 	GnUi.show_value(_trans_s, 1.0)
 	_shots.item_selected.connect(func(_i): _show_transition())

@@ -137,14 +137,16 @@ func _init() -> void:
 	var alts := GnUi.section(self, "Alternatives", "Things shown one at a time: two sofas, a wall with and without a window")
 	GnUi.note(alts, "Things of which a visitor shows one at a time: two sofas, a wall with and without a window. Select them all, name the set, and make them alternatives.")
 	_alt_name = _line("Set", "Sofa", func(_t): pass, alts)
-	var alt_row := GnUi.row(self)
+	var alt_row := HFlowContainer.new()
+	alts.add_child(alt_row)
 	GnUi.button(alt_row, "Make alternatives", _make_alternatives, "layers")
 	GnUi.button(alt_row, "Undo that", func(): GnWebSpots.set_switch(GnHost.selected_nodes(), ""); refresh())
 	GnUi.button(alts, "Show the selected one", _show_alternative, "eye")
 	_alt_note = GnUi.note(alts, "")
 
 	var music := GnUi.section(self, "Sound", "Music, or the sound of the room")
-	var s_row := GnUi.row(self)
+	var s_row := HFlowContainer.new()
+	music.add_child(s_row)
 	GnUi.button(s_row, "Music or room sound…", func(): _pick_media("sound"), "music")
 	GnUi.button(s_row, "None", func(): GnWebSpots.set_sound("", 0.5); refresh())
 	_volume = GnUi.slider(music, "Loudness", 0.0, 1.0, 0.05, func(v):

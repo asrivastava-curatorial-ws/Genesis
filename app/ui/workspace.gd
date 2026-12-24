@@ -56,7 +56,7 @@ const MENUS := [
 ## Room between the panels, and round them.
 const GAP := 6
 ## How far each divider starts from where the panels' smallest sizes would put it.
-const DEFAULT_PAGES_OFFSET := 24
+const DEFAULT_PAGES_OFFSET := 0
 const DEFAULT_PANEL_OFFSET := -14
 const DEFAULT_TRAY_OFFSET := -44
 const TRAY_HEIGHT := 176

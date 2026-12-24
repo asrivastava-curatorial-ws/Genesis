@@ -93,6 +93,8 @@ func user_library_dir() -> String:
 
 
 func start_tool(tool: String) -> bool:
+	if tool == "library":
+		return App.actions.run("tools.library")
 	var paths = App.modules.paths if App.modules else null
 	if paths == null:
 		return false

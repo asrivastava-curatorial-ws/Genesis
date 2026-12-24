@@ -133,7 +133,7 @@ var _refresh_queued := false
 func _init() -> void:
 	name = "InspectorPanel"
 	custom_minimum_size = Vector2(200, 120)
-	horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	theme_type_variation = &"PageScroll"
 	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	var room := MarginContainer.new()

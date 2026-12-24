@@ -140,7 +140,7 @@ func _init() -> void:
 		GnUi.note(mine, "GLB, glTF, FBX, OBJ, .blend, IFC, USD, Collada, 3DS and more. Say what each may be used under; the licence travels with it. Plants can be painted (Nature). A project gets its own copy of what it uses.")
 		var own := GnUi.row(mine)
 		GnUi.fill(GnUi.button(own, "Add a model…", _add_own, "add"))
-		GnUi.fill(GnUi.button(own, "Remove it", _remove_own, "trash"))
+		GnUi.tool_button(own, "trash", "Remove the one that is picked from your library", _remove_own)
 		GnUi.button(mine, "Open your library folder", func():
 			DirAccess.make_dir_recursive_absolute(GnAssets.user_library_dir())
 			OS.shell_open(GnAssets.user_library_dir()), "folder_open")

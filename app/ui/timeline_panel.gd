@@ -69,13 +69,20 @@ func _init() -> void:
 	col.add_theme_constant_override("separation", 0)
 	add_child(col)
 	var header := PanelContainer.new()
-	header.theme_type_variation = &"PanelHeader"
+	header.theme_type_variation = &"SectionBar"
 	col.add_child(header)
+	# In a narrow window the row slides (with the wheel) rather than widen the window.
+	var slide := ScrollContainer.new()
+	slide.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	slide.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	header.add_child(slide)
 	var bar := HBoxContainer.new()
-	header.add_child(bar)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.add_theme_constant_override("separation", 5)
+	slide.add_child(bar)
 	var title := Label.new()
-	title.text = "TIMELINE"
-	title.theme_type_variation = &"PageTitle"
+	title.text = "Timeline"
+	title.theme_type_variation = &"SectionLabel"
 	bar.add_child(title)
 	GnUi.tool_button(bar, "skip_back", "To the start (Home)", func(): set_time(0.0))
 	_play = GnUi.tool_button(bar, "play", "Play or pause (Space)", toggle_play)
@@ -83,7 +90,7 @@ func _init() -> void:
 	_clock.theme_type_variation = &"ValueLabel"
 	_clock.custom_minimum_size.x = 132
 	bar.add_child(_clock)
-	var key := GnUi.button(bar, "Key the selection", key_selection, "key_add")
+	var key := GnUi.button(bar, "Key it", key_selection, "key_add")
 	key.tooltip_text = "Record how the selected objects are now (place, turn, size; a light's brightness and colour; a camera's lens) at this moment of the film (K)"
 	_key_menu = MenuButton.new()
 	_key_menu.text = "Key…"
