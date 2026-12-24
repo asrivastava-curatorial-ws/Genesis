@@ -56,6 +56,7 @@ The version is `VERSION` in `app/core/app.gd`; `export_presets.cfg` has it once 
 
 - The icons are Lucide's: `npm pack lucide-static@1.67.0`, unpacked, then `python3 tools/make_icons.py package`.
 - A picture of every page and dialog: `Oriel -- --ui-tour "<project folder>" <out folder>` (needs a display; `--only pages,dialogs` for some).
+- Every library the Windows folders need, found in them or in Windows: `python3 tools/check_windows_dlls.py build/engine-windows build/tools-windows build/windows` (needs `pefile`).
 - A check of everything that comes along, and of the way from a new project to a finished picture: `Oriel -- --check report.txt`. (Its folders have names in Devanagari and Kannada on purpose.)
 - The viewer of web walkthroughs is kept built in the repository; `bash tools/build_web_viewer.sh` builds it again (node, npm).
 - The older downloaded library (54 plant species, scanned materials): `python3 tools/setup.py`, then build again.

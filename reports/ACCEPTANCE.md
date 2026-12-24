@@ -1,4 +1,20 @@
-# Acceptance against the brief (1.0.0-rc6)
+# Acceptance against the brief (1.0.0-rc7)
+
+## What rc7 adds, and the evidence for it
+
+rc7 is a new interface, everything inside, Windows beside Linux, and the graphics card put to work. The 34 blockers below are as they were, with their evidence; what is new was tested as follows. All of it was tested on the build machine: two processor cores, no graphics card, no Windows.
+
+| What | Evidence |
+|---|---|
+| The new interface: modes, steps, tray, floating tools, Render menu, guide, templates, search over everything | `tests/app/interface_tests.gd` (@IFACE@ checks: every mode and step, picking a surface at the first click, moods as one step to undo, the guide ticking itself, every template opening with its views); the smoke tour; a tour of every page, fold and dialog looked at in three palettes and three window sizes (`--ui-tour`) |
+| Text that can be read | contrast measured on the pictures' own colours: Night 14.2, 10.3 and 6.7 to 1 for headings, text and quiet text; High contrast 17.3, 15.5 and 11.6; Day 14.2, 8.7 and 5.2 (WCAG asks for 4.5) |
+| The whole library in one click | `tests/app/library_tests.gd` (@LIB@ checks) against local stand-ins for Poly Haven and ambientCG: sizes told first, fetched, stopped half-way, carried on, taken up in every page; and the script without the program (`oriel_assets.py`). The real sites could not be reached from the build machine |
+| Eevee and Cycles inside, in all packages | Linux: rendered with from the packages themselves (`--check`, E2E *photoreal*). Windows: put together on Linux, every library that its 286 programs and libraries ask for found inside or in Windows itself (`tools/check_windows_dlls.py`), **not run** |
+| Films, enlargements, PDF and DWG with nothing else installed | `--check` from each Linux package, on an empty profile, in folders named in Devanagari and Kannada; seven versions of the DWG format (R14 to 2018) read alike |
+| The graphics card: pictures kept small on it, films encoded on it, each renderer checked and timed | the squeezed pictures compared with the originals (mean difference 0.23 of 255 on the Interiors demo, 51 MB given back), on software Vulkan; encoders and card detection by reading what they answer here, which is "none" |
+| AppImage, .deb, Windows installer | @PACK@ |
+
+Not tested: Windows, a graphics card of any maker, a headset, the live library and map services. `.github/workflows/packages.yml` runs the installer and both Linux packages on GitHub's machines when a release is published. See `docs/KNOWN_LIMITATIONS.md`.
 
 ## What rc6 adds, and the evidence for it
 
@@ -36,7 +52,7 @@ Test evidence (all in this repository):
 |---|---|---|---|
 | 1 | Launches as an independent application | Met | exported program, E2E step 1 |
 | 2 | Godot Editor not required | Met | built program has no editor classes or plugin files (smoke check); an automated check fails if any runtime script names an Editor class |
-| 3 | Own project manager | Met | smoke tour; screenshot `docs/screenshots/01_project_manager.png` (from the built program laid out as in the AppImage, clean profile): recent projects as cards, *Try a demo* |
+| 3 | Own project manager | Met | smoke tour; screenshot `docs/screenshots/01_start.jpg` (from the built program laid out as in the AppImage, clean profile): recent projects as cards, *Try a demo* |
 | 4 | Own 3D viewport | Met | orbit, pan, zoom, fly, views, orthographic, look-through (editor and smoke tests) |
 | 5 | Selection and manipulation | Met | picking, box select, move/turn/resize handles with constraints and snapping (editor tests: 72 checks) |
 | 6 | Scene hierarchy | Met | tree with rename, reorder, reparent, group, hide, lock, search (editor tests) |
@@ -62,7 +78,7 @@ Test evidence (all in this repository):
 | 26 | Other AI features preserved | Met | the repository has no other AI integration (Stage 1 keyword audit) |
 | 27 | Asset licences preserved | Met | every model's `.license.json` kept; library refuses models without one; `docs/ASSET_LICENSING.md`, `THIRD_PARTY_NOTICES.md` (engine notices generated from the engine itself) |
 | 28 | Linux build | Met | exported, packed as one AppImage with the engines, smoke-tested and E2E-tested in six launches from the AppImage |
-| 29 | Windows build | Not in this delivery | rc5 is delivered for Linux only (as asked). The Windows program builds from the same source with the official templates (`tools/build_standalone.sh windows`) but has never been run on Windows; in rc1 a headless start under Wine crashed inside Wine |
+| 29 | Windows build | Delivered, not run here (rc7) | An installer that needs no administrator, with the program, the engines and the tools, made on Linux (`tools/build_windows_installer.sh`); what it holds is the laid-out folder, byte for byte. It has never been run on a Windows by its makers: `.github/workflows/packages.yml` installs and tests it on GitHub's Windows machines |
 | 30 | Works without Godot Editor | Met | as 1 and 2 |
 | 31 | Demo projects work | Met | `demos/architecture` (three scenes, a plaza path with three walkers, an avenue along the street, a breeze, and a film of two shots with a dissolve and a title) and `demos/event-production`, built by the exported rc5 program (`--make-demos`); the architecture demo's aerial view and its film were rendered by it for this release (`--render-samples`), its other sample pictures and the event demo's are from the same scenes as rendered before; sample renders in `docs/screenshots/` |
 | 32 | Documentation complete | Met | the pages of `docs/` the brief lists, plus a section-by-section guide (`docs/SECTION_GUIDE.md`) and `START_HERE.md`; rc4 added `docs/RENDERING.md` (the three renderers) and `docs/ONLINE_LIBRARY.md`, rc5 `docs/VR_WALKTHROUGH.md` and what it added to the others; the release also has all of them as one manual (`Oriel-Manual.html` and `.pdf`). They describe what exists and say what was not tested |
