@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.utopian_academy.oriel</id>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT AND GPL-3.0-or-later AND LGPL-3.0-or-later AND BSD-3-Clause</project_license>
+  <name>Oriel</name>
+  <summary>Free architectural and event visualisation</summary>
+  <developer id="io.github.utopian_academy"><name>Utopian Academy and the Oriel contributors</name></developer>
+  <description>
+    <p>Bring in a building, set it in its site and its light, dress it with people, trees,
+    furniture, exhibits and vehicles, and render stills, 360 degree panoramas, walkthroughs for the
+    browser and films, in real time or photoreal with the built-in Eevee and Cycles engines.
+    Free models, materials and skies from Poly Haven, ambientCG and BlendKit.</p>
+    <p>For events and exhibitions: plinths, glass cases, panels, stages, truss, LED walls, sound and
+    lighting rigs, and a live show run-through.</p>
+  </description>
+  <launchable type="desktop-id">oriel.desktop</launchable>
+  <provides><binary>oriel</binary></provides>
+  <url type="homepage">https://github.com/Utopian-Academy/Genesis</url>
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+  <content_rating type="oars-1.1"/>
+</component>

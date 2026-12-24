@@ -18,6 +18,7 @@ PY_VERSION=3.13          # the Python bpy 5.2 is built for
 BPY_VERSION=5.2.6        # Blender 5.2 LTS (fixes until 2028)
 ASSIMP_PY_VERSION=1.2.0  # Assimp's readers (BSD-3-Clause), Python bindings (MIT)
 IFCOPENSHELL_VERSION=0.9.0.post1   # IFC reader and geometry (LGPL-3.0-or-later)
+MSVC_VERSION=14.51.36231 # Windows only: Microsoft's C++ runtime, which not every computer has
 PDFIUM_VERSION=5.16.0    # PDF pages as pictures: pypdfium2 (Apache-2.0/BSD-3-Clause) with PDFium (BSD-3-Clause)
 export UV_NO_PROGRESS=1
 if [ "$TARGET" = windows ]; then
@@ -46,6 +47,18 @@ INSTALL=(uv pip install --quiet --python-version "$PY_VERSION" --python-platform
 # 3DS and others) and IfcOpenShell (IFC); and PDFium, for plans that come as
 # PDFs. Only their own packages: reading needs nothing else that is not here.
 "${INSTALL[@]}" --no-deps "assimp-py==$ASSIMP_PY_VERSION" "ifcopenshell==$IFCOPENSHELL_VERSION" "pypdfium2==$PDFIUM_VERSION"
+if [ "$TARGET" = windows ]; then
+	# Beside python.exe, where Windows looks first: Blender and its libraries
+	# need Microsoft's C++ runtime, and a new Windows does not have it.
+	RT="$(mktemp -d)"
+	"${INSTALL[@]:0:${#INSTALL[@]}-1}" "$RT" --no-deps "msvc-runtime==$MSVC_VERSION"
+	for d in vcruntime140 vcruntime140_1 vcruntime140_threads msvcp140 msvcp140_1 msvcp140_2 msvcp140_atomic_wait concrt140 vcomp140; do
+		cp "$(find "$RT" -name "$d.dll" | head -1)" "$OUT/python/"
+	done
+	MSVC_LICENCE="$(find "$RT" -path "*dist-info*" -name LICENSE | head -1)"
+	mkdir -p "$OUT/LICENSES"; cp "$MSVC_LICENCE" "$OUT/LICENSES/msvc-runtime-$MSVC_VERSION-LICENSE.txt"
+	find "$RT" -delete
+fi
 # Not needed to render: Python's tests, its IDE and Tk, headers, the static
 # library, bpy's build-time Cython, pip, and compiled caches.
 rm -rf "$LIB/test" "$LIB/idlelib" "$LIB/tkinter" "$LIB/turtledemo" "$LIB/ensurepip" \
@@ -95,13 +108,24 @@ The other packages in site-packages are the ones bpy needs, each with its licenc
 
 Oriel runs these as a separate program; Oriel's own code is under the MIT licence.
 TXT
+[ "$TARGET" = windows ] && cat >> "$OUT/LICENSES/README.txt" <<TXT
+
+msvcp140*.dll, concrt140.dll, vcomp140.dll and vcruntime140*.dll in python/ are Microsoft's Visual C++
+runtime ($MSVC_VERSION, from the msvc-runtime package on PyPI), redistributed as Microsoft allows.
+TXT
+# Python reads its modules compiled: done here, once, the engine starts in a
+# third of the time (it is not written beside a program that is installed for
+# everyone, nor into an AppImage). The compiled form is the same on every system.
+uv python install "cpython-$PY_VERSION-linux-x86_64-gnu" >/dev/null 2>&1
+MAKER="$(ls -d "$(uv python dir 2>/dev/null)"/cpython-$PY_VERSION.*-linux-x86_64-gnu | sort -V | tail -1)/bin/python3"
+"$MAKER" -I -m compileall -q -j 0 -s "$OUT" --invalidation-mode unchecked-hash "$LIB" > /dev/null 2>&1 || true
+echo "Compiled $(find "$OUT" -name "*.pyc" | wc -l) modules."
 if [ "$TARGET" = linux ]; then
 	PY="$OUT/python/bin/python3"
 	"$PY" -I -c "import bpy, sys; print('Engine ready: Blender', bpy.app.version_string, 'on Python', sys.version.split()[0])"
 	"$PY" -I -c "import assimp_py, ifcopenshell, pypdfium2; print('Readers: Assimp (assimp-py), IfcOpenShell', ifcopenshell.version, 'and PDFium')" 2>&1 | grep -v "No stream support"
-	find "$OUT" -name __pycache__ -type d -prune -exec rm -rf {} +
 else
-	for f in python/python.exe python/Lib/site-packages/bpy/__init__.pyd python/Lib/site-packages/ifcopenshell/__init__.py python/Lib/site-packages/pypdfium2/__init__.py; do
+	for f in python/python.exe python/msvcp140.dll python/msvcp140_2.dll python/msvcp140_atomic_wait.dll python/Lib/site-packages/bpy/__init__.pyd python/Lib/site-packages/ifcopenshell/__init__.py python/Lib/site-packages/pypdfium2/__init__.py; do
 		[ -e "$OUT/$f" ] || { echo "missing: $f"; exit 1; }
 	done
 	echo "Engine for Windows put together (Blender $BPY_VERSION, Python $PY_FULL); it is run on Windows or Wine, not here."

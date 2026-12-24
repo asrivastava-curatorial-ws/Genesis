@@ -119,6 +119,9 @@ static func beat() -> void:
 		_write()
 
 
+static var _unsent := false
+
+
 static func _write() -> void:
 	var out := _spec.duplicate()
 	out["seq"] = _seq
@@ -129,7 +132,8 @@ static func _write() -> void:
 		return
 	f.store_string(JSON.stringify(out))
 	f.close()
-	DirAccess.rename_absolute(tmp, _dir.path_join("live.json"))
+	# (On Windows a file that is just being read cannot be replaced: then again at the next look.)
+	_unsent = DirAccess.rename_absolute(tmp, _dir.path_join("live.json")) != OK
 
 
 ## A new picture of the view as it is now, if the engine has made one:
@@ -137,6 +141,8 @@ static func _write() -> void:
 static func poll() -> Dictionary:
 	if _dir == "" or state != "running":
 		return {}
+	if _unsent:
+		_write()
 	var meta_path := _dir.path_join("live_out.json")
 	if not FileAccess.file_exists(meta_path):
 		return {}

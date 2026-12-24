@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Oriel
+GenericName=Architectural and event visualisation
+Comment=Free architectural and event visualisation, rendered in real time or with Eevee and Cycles
+Exec=oriel %F
+Icon=oriel
+Terminal=false
+Categories=Graphics;3DGraphics;Engineering;
+Keywords=architecture;visualisation;rendering;3D;events;lighting;Lumion;D5;Eevee;Cycles;exhibition;museum;
+StartupWMClass=Oriel

@@ -49,6 +49,10 @@ cp -r "$HERE/app" "$HERE/addons" "$TREE/"
 if [ "${NO_ASSETS:-0}" != 1 ]; then
 	cp -r "$HERE/genesis_assets" "$HERE/genesis_data" "$TREE/"
 fi
+# What this checkout has imported already need not be done again (an hour's work for the library).
+if [ ! -d "$TREE/.godot" ] && [ -d "$HERE/.godot/imported" ]; then
+	cp -a "$HERE/.godot" "$TREE/.godot"
+fi
 echo "Importing resources (the first time, every model in the library)..."
 "$GODOT" --headless --path "$TREE" --import > "$OUT/import.log" 2>&1 || { tail -20 "$OUT/import.log"; exit 1; }
 

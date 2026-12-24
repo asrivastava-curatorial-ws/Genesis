@@ -1,38 +1,34 @@
 # Installing on Windows 10 and 11
 
-> **Status:** the Windows build is produced by cross-exporting from Linux with the official Godot 4.7.2 Windows templates. It has **not** been run on a real Windows machine for this release candidate, and the 1.0.0-rc2 delivery is Linux only: build the Windows program from `source/` with `bash tools/build_standalone.sh windows` (see BUILDING_FROM_SOURCE.md). Please report what you find (Help > About > Copy diagnostics).
+> **Not yet tried on Windows by its makers.** The installer is made on Linux, from Godot's official Windows program, the Blender Foundation's Windows engine and the Windows builds of the other parts. Please tell us what you find (*Help > About > Copy diagnostics*). `.github/workflows/packages.yml` installs it on a real Windows and runs its self-test and a Cycles render whenever a release is published.
 
-## 1. Unpack
+## Install
 
-Unzip `Oriel-<version>-windows-x86_64.zip` anywhere you can write (Documents, a USB drive). Open `applications\windows-x86_64` and double-click **Genesis.bat** (or `Oriel.exe`).
+Run `Oriel-1.0.0-rc7-windows-x64-setup.exe`. No administrator is needed: it goes to `%LOCALAPPDATA%\Programs\Oriel`, or where you choose, and needs about 1.8 GB. Everything is inside: the render engines, FFmpeg, the enlarger, the PDF and DWG readers, Microsoft's C++ runtime.
 
-Nothing is installed and no administrator rights are needed. Settings, logs and downloaded tools go in `%APPDATA%\Oriel\`.
+It is not code-signed, so SmartScreen may say that it does not know it: *More info > Run anyway*.
 
-Windows SmartScreen may warn that the program is unrecognised (it is not code-signed). Choose *More info > Run anyway*.
+- A newer version installs over the older one.
+- *Settings > Apps > Oriel* uninstalls it. Your projects, library and settings (`%APPDATA%\Oriel`) stay.
+- Without a word, for many computers: `Oriel-1.0.0-rc7-windows-x64-setup.exe /S`, with `/D=C:\Programs\Oriel` last for another place.
 
-## 2. Check, and a Start menu and desktop shortcut (optional)
+## The graphics card
 
-```powershell
-powershell -ExecutionPolicy Bypass -File Genesis.ps1 -Check             # graphics card and optional tools found
-powershell -ExecutionPolicy Bypass -File Genesis.ps1 -InstallShortcut   # Start menu and desktop shortcut
-```
+A card with Vulkan 1.2 and a current driver from NVIDIA, AMD or Intel. *Tools > Graphics Card…* says what Oriel is using.
 
-To check that the program works on this computer, run its self-test (about 20 seconds; it makes and deletes a project of its own):
+- **NVIDIA**: Cycles renders with OptiX (RTX cards) or CUDA; driver 535 or newer.
+- **AMD** (RX 5000 and newer): Cycles renders with HIP, which AMD's driver brings.
+- **Intel Arc**: Cycles renders with oneAPI, which Intel's driver brings.
+- A laptop with two cards: *Windows Settings > Display > Graphics*, add `Oriel.exe`, *High performance*.
 
-```powershell
-Start-Process -Wait .\Oriel.exe -ArgumentList '--headless','--','--smoke','--expect-library'
-Select-String -Path "$env:APPDATA\Oriel\logs\godot.log" -Pattern 'GENESIS_SMOKE (RESULT|FAIL)'
-```
+## Check it
 
-## 3. Graphics
-
-A GPU with Vulkan 1.2 and a current driver (NVIDIA, AMD, Intel from 2016 on).
-
-## 4. Optional tools
+In PowerShell; it ends with `GENESIS_SMOKE RESULT PASS`:
 
 ```powershell
-winget install Gyan.FFmpeg              # films and live video
-winget install BlenderFoundation.Blender # .blend files
+& "$env:LOCALAPPDATA\Programs\Oriel\Oriel.console.exe" --headless -- --smoke --expect-library
 ```
 
-Poppler for PDF plans: github.com/oschwartz10612/poppler-windows (put its `bin` on PATH). ODA File Converter for DWG: opendesign.com. Real-ESRGAN downloads itself when first used. See [DEPENDENCIES.md](DEPENDENCIES.md).
+`Oriel.console.exe` is the same program with its messages in the terminal, for commands like this one.
+
+The first *Show it on a headset or a phone* makes Windows ask whether Python may use the network: that is Oriel's own small web server. Allow it on private networks.

@@ -1,61 +1,44 @@
 # Installing on Linux
 
-Tested on Ubuntu 24.04 (x86_64), the base of Kubuntu 24.04. Other current distributions with glibc 2.31 or newer, FUSE and a Vulkan driver should work.
+For 64-bit Intel and AMD computers with glibc 2.31 or newer (Ubuntu 20.04, Debian 11 and later). Tested on Ubuntu 24.04, the base of Kubuntu 24.04, without a graphics card.
 
-## 1. Run the AppImage
+Everything is inside both packages: the render engines, FFmpeg, the enlarger, the PDF and DWG readers. They take about 2 GB.
 
-Oriel comes as one file, an AppImage. Make it runnable and start it:
-
-```bash
-chmod +x Oriel-1.0.0-rc5-x86_64.AppImage
-./Oriel-1.0.0-rc5-x86_64.AppImage
-```
-
-(In Dolphin: right-click the file > Properties > Permissions > *Is executable*, then double-click it.)
-
-Nothing is installed and no administrator rights are needed. Settings, logs, your own library and downloaded tools go in `~/.local/share/Oriel/`; projects go where you make them (`~/Documents/Oriel Projects/` unless you choose). [INVENTORY.md](INVENTORY.md) lists everything the AppImage contains and writes.
-
-An AppImage mounts itself with FUSE. Ubuntu 24.04 and Kubuntu 24.04 have what it needs (`fusermount3`, from the `fuse3` package). If it says FUSE is missing, either install it or run it unpacked:
+## Debian, Ubuntu, Kubuntu, Mint: the .deb
 
 ```bash
-sudo apt install fuse3
-./Oriel-1.0.0-rc5-x86_64.AppImage --appimage-extract-and-run
+sudo apt install ./oriel_1.0.0-rc7_amd64.deb     # and the few system libraries it uses
+oriel                                            # or from the applications menu
+sudo apt remove oriel                            # to take it away again
 ```
 
-A project folder given after the file name opens straight away:
+It goes to `/opt/oriel`. A newer version installs over it.
+
+## Any distribution: the AppImage
+
+One file; nothing is installed and no administrator is needed.
 
 ```bash
-./Oriel-1.0.0-rc5-x86_64.AppImage "$HOME/Documents/Oriel Projects/Museum hall"
+chmod +x Oriel-1.0.0-rc7-x86_64.AppImage
+./Oriel-1.0.0-rc7-x86_64.AppImage
+./Oriel-1.0.0-rc7-x86_64.AppImage "$HOME/Documents/Oriel Projects/Museum hall"   # with a project open
+./Oriel-1.0.0-rc7-x86_64.AppImage --install-shortcut                             # into the applications menu
+./Oriel-1.0.0-rc7-x86_64.AppImage --remove-shortcut
 ```
 
-## 2. A menu entry (optional)
+If it says FUSE is missing: `sudo apt install fuse3`, or add `--appimage-extract-and-run`.
 
-```bash
-./Oriel-1.0.0-rc5-x86_64.AppImage --install-shortcut   # adds Oriel to the applications menu
-./Oriel-1.0.0-rc5-x86_64.AppImage --remove-shortcut    # takes it off again
-```
+## The graphics card
 
-This writes two files, `~/.local/share/applications/oriel.desktop` and `~/.local/share/icons/hicolor/256x256/apps/oriel.png`. If you move the AppImage, run `--install-shortcut` again.
+Oriel draws with Vulkan 1.2, and falls back to OpenGL where there is none. *Tools > Graphics Card…* says what it is using.
 
-## 3. Graphics
+- **NVIDIA**: `sudo ubuntu-drivers install`, then restart. Cycles renders with OptiX (RTX cards) or CUDA; driver 535 or newer. Films are encoded on the card.
+- **AMD**: Mesa draws the view (`sudo apt install mesa-vulkan-drivers`). For Cycles on the card, AMD's HIP runtime: `sudo apt install libamdhip64-dev`, or from AMD (ROCm).
+- **Intel Arc**: Mesa, and for Cycles `sudo apt install intel-opencl-icd libze1`.
+- **None** (a server, a virtual machine): the processor draws everything. It works, slowly.
 
-Oriel needs Vulkan 1.2 (the Forward+ renderer). Check with `vulkaninfo --summary` (`sudo apt install vulkan-tools`).
+## Check it
 
-- NVIDIA: the proprietary driver (`sudo ubuntu-drivers install`).
-- AMD and Intel: Mesa, installed by default (`sudo apt install mesa-vulkan-drivers`).
-- No GPU (a server, a VM): `sudo apt install mesa-vulkan-drivers` gives *lavapipe*, a software Vulkan. Everything works, slowly; this is how the release was tested.
+`oriel --headless -- --smoke --expect-library` ends with `GENESIS_SMOKE RESULT PASS`.
 
-## 4. Optional tools
-
-Each adds one thing; see [DEPENDENCIES.md](DEPENDENCIES.md). On Ubuntu:
-
-```bash
-sudo apt install ffmpeg poppler-utils      # films and live video; PDF plans
-sudo snap install blender --classic        # .blend files
-```
-
-Real-ESRGAN (AI upscaling) downloads itself the first time it is used. ODA File Converter (DWG) is from opendesign.com.
-
-## 5. Check
-
-Tools > Other Programs… shows what was found. Help > About > Copy diagnostics gives the facts a bug report needs.
+Settings, logs and your library are in `~/.local/share/Oriel/`. A headset: [VR_WALKTHROUGH.md](VR_WALKTHROUGH.md).

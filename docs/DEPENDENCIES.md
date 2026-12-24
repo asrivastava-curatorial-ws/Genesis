@@ -1,17 +1,27 @@
-# Dependencies
+# What Oriel uses
 
-Oriel runs on its own. These free programs each add one thing. Tools > Other Programs… shows what is found, its version, and how to get the rest; Blender's location can be set there (and in Preferences).
+All of it comes with Oriel, in `engine/` and `tools/` beside the program. *Tools > What Oriel Uses…* shows each one and its version. One that is missing takes only its own feature with it.
 
-| Program | Adds | How Oriel finds it | Get it |
+| Program | For | Version here | Licence |
 |---|---|---|---|
-| FFmpeg | MP4 films, live video on screens | PATH, then the usual install places | `sudo apt install ffmpeg`; `winget install Gyan.FFmpeg` |
-| Eevee and Cycles (built in) | photoreal rendering, the live view, and reading `.blend`, IFC, USD, Collada, 3DS, STL, PLY and Alembic files | `engine/` beside the program (inside the AppImage) | nothing to get: they come with Oriel (Blender 5.2.3 LTS as a module, see [RENDERING.md](RENDERING.md)) |
-| An OpenXR runtime (optional) | walking through a project on a VR headset | the system's active OpenXR runtime | WiVRn (free, open; for Meta Quest and other standalone headsets), Monado, or SteamVR with ALVR: see [VR_WALKTHROUGH.md](VR_WALKTHROUGH.md) |
-| Blender (optional) | your own Blender for `.blend` files instead of the built-in engine | the path you set, then PATH and the usual places | blender.org; or `sudo apt install blender python3-numpy` |
-| Real-ESRGAN | AI upscaling | `tools/realesrgan` in your user data folder | downloads itself when first used (≈45 MB, checksum-verified) |
-| Poppler (pdftoppm) or MuPDF | PDF pages as plans | PATH | `sudo apt install poppler-utils`; poppler-windows |
-| ODA File Converter | DWG drawings | its usual install folders | opendesign.com (its own licence) |
+| Blender as a Python module, with Python 3.13 | Eevee and Cycles; `.blend`, USD, Alembic, STL and PLY files | 5.2.6 LTS | GPL-3.0-or-later |
+| IfcOpenShell | IFC building models | 0.9.0 | LGPL-3.0-or-later |
+| Assimp | Collada, 3DS and others | assimp-py 1.2.0 | BSD-3-Clause |
+| PDFium | PDF pages as floor plans | pypdfium2 5.16.0 | BSD-3-Clause |
+| FFmpeg | films (MP4), live video on screens | 8.1.3 | GPL-3.0-or-later |
+| Real-ESRGAN | making a finished picture larger | 0.2.5.0 | BSD-3-Clause |
+| LibreDWG (`dwg2dxf`) | DWG drawings, up to the 2018 format | 0.15 | GPL-3.0-or-later |
 
-Network: OpenStreetMap site context and the one-time Real-ESRGAN download use the internet. Editing, rendering and everything else work offline.
+Each runs as a program of its own; Oriel itself is MIT. Their sources, and the exact builds, are named in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) and beside each of them.
 
-No administrator rights are needed for any of it, and nothing in the source has to be edited.
+Three more it can use, if you like:
+
+| Program | For | Get it |
+|---|---|---|
+| ODA File Converter | reads more of the newest DWG files than LibreDWG; used instead when it is installed | opendesign.com (free, not open source) |
+| Your own Blender | for `.blend` files, instead of the engine inside | blender.org; set its place in *Preferences* |
+| An OpenXR runtime | walking through a project on a headset | WiVRn (Meta Quest and others), Monado, SteamVR: [VR_WALKTHROUGH.md](VR_WALKTHROUGH.md) |
+
+**The internet** is used only for what you ask for: the asset library, BlendKit, and the real neighbourhood from OpenStreetMap. Everything else works offline.
+
+Run from the source, or in the Godot editor, Oriel looks for the same programs in `build/` (made by `tools/build_engine.sh` and `tools/build_tools.sh`), then on the computer.
