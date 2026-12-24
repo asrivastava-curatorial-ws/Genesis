@@ -6,6 +6,8 @@ extends SceneTree
 # plugin project. Headless.
 #   godot --headless -s res://tests/app/project_tests.gd
 
+const GnFfmpeg := preload("res://addons/genesis/core/gn_ffmpeg.gd")
+const GnFilm := preload("res://addons/genesis/core/gn_film.gd")
 const App := preload("res://app/core/app.gd")
 const LogService := preload("res://app/core/log_service.gd")
 const SettingsService := preload("res://app/core/settings_service.gd")
@@ -281,6 +283,19 @@ func _pdf_plans() -> void:
 		var ground := float(u.metres_per_pixel) * img.get_width() if img else -1.0
 		check(not r.has("error") and absf(ground - 21.0) < 0.1, "pdf: as a floor plan picture, the A4 sheet is 21 m wide on the ground at 1:100 (%.2f m) %s" % [ground, r.get("error", "")])
 		check(GnCadImport.pdf_page(pdf, tmp + "/none.png", 9, 72) != "" and not FileAccess.file_exists(tmp + "/none.png"), "pdf: a page that is not there is refused, in words")
+	# A film, in a folder whose name has a percent sign, which means something to FFmpeg, and letters of other scripts.
+	var odd := tmp + "/योजना 100% ಪ್ರದರ್ಶನ"
+	DirAccess.make_dir_recursive_absolute(odd)
+	if GnFfmpeg.find() == "":
+		print("PROJECT_TEST note: nothing here makes films (tools/build_tools.sh fetches FFmpeg), so it is not checked")
+	else:
+		for i in 6:
+			var frame := Image.create_empty(160, 90, false, Image.FORMAT_RGB8)
+			frame.fill(Color(i / 6.0, 0.4, 0.6))
+			frame.save_png(odd.path_join("frame_%05d.png" % i))
+		await process_frame   # (the tree is there from the first frame on)
+		var told := await GnFilm.encode(odd, 6, odd + "/film.mp4", {}, 1.0, root)
+		check(told == "" and FileAccess.file_exists(odd + "/film.mp4") and FileAccess.get_size(odd + "/film.mp4") > 500, "film: made in a folder called %s %s" % [odd.get_file(), told])
 	# A DWG: a room of 6 × 4 m drawn in millimetres, with a round column.
 	if GnCadImport.dwg_reader() == "":
 		print("PROJECT_TEST note: nothing here reads DWG (tools/build_tools.sh fetches LibreDWG), so it is not checked")
@@ -289,6 +304,10 @@ func _pdf_plans() -> void:
 		var dxf := GnDxf.read(ProjectSettings.globalize_path(w.node.source)) if w.has("node") else null
 		check(dxf != null and dxf.error == "" and dxf.layers.has("WALLS") and dxf.layers.has("COLUMNS") and dxf.units == 4 and absf((dxf.hi_x - dxf.lo_x) - 6000.0) < 1.0,
 			"dwg: a DWG comes in with its layers, at its size %s" % w.get("error", ""))
+		var plan := odd + "/कमरा.dwg"
+		DirAccess.copy_absolute(ProjectSettings.globalize_path("res://tests/app/fixtures/room.dwg"), plan)
+		var why := GnCadImport.dwg_to_dxf(plan, odd + "/कमरा.dxf")
+		check(why == "" and GnDxf.read(odd + "/कमरा.dxf").layers.has("WALLS"), "dwg: and one named in Devanagari, in a folder with Kannada in its name %s" % why)
 	projects.close()
 
 

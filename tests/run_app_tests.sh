@@ -11,12 +11,19 @@ GODOT="${GODOT:-godot}"
 # The programs that come with Oriel, when they have been fetched (tools/build_tools.sh).
 [ -d "$HERE/build/tools" ] && export ORIEL_TOOLS="${ORIEL_TOOLS:-$HERE/build/tools}"
 TMP="$(mktemp -d)"
+# A profile of their own: nothing of yours is read or changed, and nothing is left over from the last time.
+PROFILE="$(mktemp -d)"
+export XDG_DATA_HOME="$PROFILE/data" XDG_CONFIG_HOME="$PROFILE/config" XDG_CACHE_HOME="$PROFILE/cache"
 cp -r "$HERE/project.godot" "$HERE/addons" "$HERE/app" "$TMP/"
 [ -f "$HERE/LICENSE" ] && cp "$HERE/LICENSE" "$TMP/"
 mkdir -p "$TMP/tests" && cp -r "$HERE/tests/app" "$TMP/tests/"
 # Some checks use the shipped asset library; link it rather than copy 140 MB.
 for d in genesis_assets genesis_data; do [ -d "$HERE/$d" ] && ln -s "$HERE/$d" "$TMP/$d"; done
+# What this checkout has imported already need not be done again (minutes, for the library).
+[ -d "$HERE/.godot/imported" ] && cp -a "$HERE/.godot" "$TMP/.godot"
 "$GODOT" --headless --path "$TMP" --import > "$TMP/import.txt" 2>&1
+# Waits until the stand-in server at port $1 answers.
+up() { for _ in $(seq 1 100); do curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$1/" && return; sleep 0.2; done; echo "the stand-in server does not answer"; }
 timeout 240 "$GODOT" --headless --path "$TMP" -s res://tests/app/app_tests.gd > "$TMP/log.txt" 2>&1
 code=$?
 grep -E "APP_TEST|SCRIPT ERROR|Parse Error" "$TMP/log.txt"
@@ -41,7 +48,7 @@ PORT=$((20000 + RANDOM % 20000))
 python3 "$HERE/tests/make_online_fixtures.py" "$TMP/mock" $PORT > /dev/null
 python3 "$HERE/tests/mock_server.py" "$TMP/mock" $PORT > /dev/null 2>&1 &
 MOCK=$!
-sleep 1
+up $PORT
 ORIEL_POLYHAVEN_API=http://127.0.0.1:$PORT/ph ORIEL_POLYHAVEN_THUMBS=http://127.0.0.1:$PORT/files \
 	timeout 240 "$GODOT" --headless --path "$TMP" -s res://tests/app/online_tests.gd > "$TMP/online.txt" 2>&1
 online=$?
@@ -54,7 +61,7 @@ PORT=$((20000 + RANDOM % 20000))
 python3 "$HERE/tests/make_online_fixtures.py" "$TMP/mock2" $PORT many > /dev/null
 python3 "$HERE/tests/mock_server.py" "$TMP/mock2" $PORT 0.15 > /dev/null 2>&1 &
 MOCK=$!
-sleep 1
+up $PORT
 ORIEL_POLYHAVEN_API=http://127.0.0.1:$PORT/ph ORIEL_POLYHAVEN_THUMBS=http://127.0.0.1:$PORT/files ORIEL_AMBIENTCG_API=http://127.0.0.1:$PORT/acg/assets \
 	timeout 300 "$GODOT" --headless --path "$TMP" -s res://tests/app/library_tests.gd > "$TMP/library.txt" 2>&1
 library=$?
@@ -74,5 +81,5 @@ grep -E "GENESIS_SMOKE|SCRIPT ERROR|Parse Error" "$TMP/smoke.txt"
 echo "smoke exit $smoke"
 [ $smoke -ne 0 ] && tail -25 "$TMP/smoke.txt"
 [ $code -ne 0 ] && tail -25 "$TMP/log.txt"
-rm -rf "$TMP"
+rm -rf "$TMP" "$PROFILE"
 [ $code -eq 0 ] && [ $edit -eq 0 ] && [ $proj -eq 0 ] && [ $mod -eq 0 ] && [ $online -eq 0 ] && [ $library -eq 0 ] && [ $interface -eq 0 ] && [ $smoke -eq 0 ]

@@ -46,13 +46,14 @@ static func changed_time(node: Node, source: String) -> int:
 	return t
 
 
-## Every linked building in the edited scene.
+## Every linked building in the edited scene. (Scattered plants note their model
+## under the same name, but no time: nobody exports those again.)
 static func linked() -> Array:
 	var root := GnScene.root()
 	if root == null:
 		return []
-	var out: Array = root.find_children("*", "Node3D", true, false).filter(func(n): return n.has_meta(SOURCE))
-	if root.has_meta(SOURCE):
+	var out: Array = root.find_children("*", "Node3D", true, false).filter(func(n): return n.has_meta(SOURCE) and n.has_meta(SOURCE_TIME))
+	if root.has_meta(SOURCE) and root.has_meta(SOURCE_TIME):
 		out.push_front(root)
 	return out
 
