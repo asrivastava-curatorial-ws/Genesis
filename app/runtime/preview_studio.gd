@@ -83,7 +83,7 @@ static func can_draw() -> bool:
 
 
 ## Goes up when the studio changes, so older pictures are drawn again.
-const LOOK := 2
+const LOOK := 3
 
 
 func _cache_file(key: String, size: int) -> String:
@@ -267,7 +267,7 @@ func material(path: String, receiver: Object, method: StringName, userdata: Vari
 				await _begin()
 				_sphere.material_override = mat
 				_subject.add_child(_sphere)
-				_frame(_sphere.mesh.get_aabb())
+				_frame(_sphere.mesh.get_aabb().grow(-0.18))   # (a ball, not a box: it nearly fills the picture)
 				var img := await _draw_now(size)
 				_subject.remove_child(_sphere)
 				_busy = false

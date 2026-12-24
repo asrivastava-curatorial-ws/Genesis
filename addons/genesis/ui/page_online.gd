@@ -81,6 +81,9 @@ func _init() -> void:
 	if not GnHost.supports("editor"):
 		_pack = OptionButton.new()
 		_pack_button = Button.new()
+		for c in [_pack, _pack_button]:
+			c.visible = false
+			add_child(c)
 		GnUi.note(self, "Poly Haven and ambientCG: CC0. BlendKit: the licence shown with each; its account is free.")
 		_changed_source()
 		return
