@@ -4,7 +4,7 @@
 
 ## Install
 
-Run `Oriel-1.0.0-rc7-windows-x64-setup.exe`. No administrator is needed: it goes to `%LOCALAPPDATA%\Programs\Oriel`, or where you choose, and needs about 1.8 GB. Everything is inside: the render engines, FFmpeg, the enlarger, the PDF and DWG readers, Microsoft's C++ runtime.
+Run `Oriel-1.0.0-rc7-windows-x64-setup.exe`. No administrator is needed: it goes to `%LOCALAPPDATA%\Programs\Oriel`, or where you choose (a folder of its own: in one that holds other things, it makes one), and needs about 1.8 GB. Everything is inside: the render engines, FFmpeg, the enlarger, the PDF and DWG readers, Microsoft's C++ runtime.
 
 It is not code-signed, so SmartScreen may say that it does not know it: *More info > Run anyway*.
 

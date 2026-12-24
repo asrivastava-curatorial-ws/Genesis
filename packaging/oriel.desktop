@@ -7,5 +7,5 @@ Exec=oriel %F
 Icon=oriel
 Terminal=false
 Categories=Graphics;3DGraphics;Engineering;
-Keywords=architecture;visualisation;rendering;3D;events;lighting;Lumion;D5;Eevee;Cycles;exhibition;museum;
+Keywords=architecture;archviz;visualisation;rendering;3D;events;lighting;Eevee;Cycles;exhibition;museum;walkthrough;
 StartupWMClass=Oriel

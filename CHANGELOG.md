@@ -43,11 +43,14 @@ A new interface, made for people opening such a program for the first time; ever
 - A mood or a page changed by *Undo* went on showing the old values.
 - Haze and bounced light were left out when several light settings were set at once.
 - The first click on a surface did not pick it on the Materials page.
-- The live photoreal view could miss a change on Windows, where a file that is being read cannot be replaced.
+- On Windows the engine's own log would have stopped every render (found by reading Python's and Godot's sources, not by running it), and the live photoreal view could miss a change.
+- Models, drawings, films and projects may have names in Devanagari, Kannada or any other script, on Windows too; a film could not be made in a project with a % in its name.
+- Closing with a project open, and stopping an engine, left error messages in the log.
+- The Interiors demo no longer names a file of the computer it was made on, and *Building* no longer says that it watches the library's trees.
 - Cards and hints no longer lie under the mouse while something is being placed or drawn.
 
 ### Tests
-- New suites: the interface (66 checks: contrast, every menu entry and key, every page's width, templates, moods, exhibits, the first steps, the search, settings that last) and the library (20 checks against a stand-in server with breaks, pauses and a source that is away). With the others, 757 checks without a display.
+- New suites: the interface (66 checks: contrast, every menu entry and key, every page's width, templates, moods, exhibits, the first steps, the search, settings that last) and the library (20 checks against a stand-in server with breaks, pauses and a source that is away). With the others, @N@ checks without a display, now in a profile of their own; .blend and FBX are tested with the engine that comes with Oriel.
 
 ## 1.0.0-rc6 (Oriel)
 

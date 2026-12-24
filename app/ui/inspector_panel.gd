@@ -290,8 +290,8 @@ func _section(text: String) -> void:
 	_headings.append(text)
 
 
-## `label_width`: 128 holds the longest plain label ("Bottom splay (°)").
-func _row(label: String, editor: Control, label_width := 128) -> void:
+## `label_width`: 136 holds the longest of the plain names ("Field of view (°)").
+func _row(label: String, editor: Control, label_width := 136) -> void:
 	var row := HBoxContainer.new()
 	var l := Label.new()
 	l.text = label

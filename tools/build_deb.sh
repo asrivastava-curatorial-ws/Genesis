@@ -37,7 +37,7 @@ Version: $DEB_VERSION
 Section: graphics
 Priority: optional
 Architecture: amd64
-Maintainer: The Oriel contributors <oriel@users.noreply.github.com>
+Maintainer: The Oriel contributors <asrivastava-curatorial-ws@users.noreply.github.com>
 Installed-Size: $(du -sk "$ROOT" | cut -f1)
 Depends: libc6 (>= 2.31), libstdc++6, libgcc-s1, libgomp1, libx11-6, libxext6, libxi6, libxrender1, libxfixes3, libxcursor1, libxinerama1, libxrandr2, libxkbcommon0, libsm6, libice6, libgl1, libegl1, libvulkan1, libuuid1, libbsd0, libfontconfig1
 Recommends: mesa-vulkan-drivers, libpulse0, libasound2t64 | libasound2, libwayland-client0, libwayland-cursor0, libwayland-egl1, libdecor-0-0, libudev1, libdbus-1-3, xdg-utils, zenity | kdialog

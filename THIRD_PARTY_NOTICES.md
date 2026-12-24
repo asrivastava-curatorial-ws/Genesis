@@ -79,7 +79,7 @@ The colours are those of "GitHub Dark Default" in the GitHub VS Code theme 6.3.5
 
 ## Godot Engine
 
-Genesis Community runs on the Godot Engine 4.7.2-stable (official), which is free software under the MIT licence:
+Oriel runs on the Godot Engine 4.7.2-stable (official), which is free software under the MIT licence:
 
 ```
 Copyright (c) 2014-present Godot Engine contributors (see AUTHORS.md).
