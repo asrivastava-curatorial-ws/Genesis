@@ -1,13 +1,10 @@
 #!/bin/bash
 # Every lab check, one after another. Restartable: a check that has passed is not run again.
-#   lab_all.sh                                      from the source tree (results: lab/ALL_<release>.txt)
-#   ORIEL_BIN=/path/to/the.AppImage lab_all.sh      from the built program with its own engines (lab_app/ALL_<release>.txt)
+#   lab_all.sh                                      from the source tree (results: build/lab/source/ALL_<release>.txt)
+#   ORIEL_BIN=/path/to/the.AppImage lab_all.sh      from the built program with its own engines (build/lab/built/ALL_<release>.txt)
 #   ONLY="clouds layers" lab_all.sh                 just those
-S=/tmp/claude-0/-home-claude/294e9e57-28d4-5121-a481-cb185f2feb74/scratchpad
-G=/home/claude/work/genesis
-cd $G
-LAB=$S/lab; [ -n "${ORIEL_BIN:-}" ] && LAB=$S/lab_app
-mkdir -p $LAB
+. "$(dirname "$0")/lab_env.sh"
+cd "$G"
 # One results file for each release: the release is the program's version (app/core/app.gd).
 REL=$(sed -n 's/^const VERSION := "1.0.0-\(.*\)"/\1/p' $G/app/core/app.gd)
 OUT=$LAB/ALL_${REL:-dev}.txt
