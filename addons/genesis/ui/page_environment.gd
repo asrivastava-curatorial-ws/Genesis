@@ -118,6 +118,16 @@ func _init() -> void:
 	_controls.haze = GnUi.slider(fine, "Stage haze (shows beams)", 0.0, 2.0, 0.01,
 		func(v): GnEnvironment.apply("haze", v), func(v): return "off" if v <= 0.0 else "%d%%" % int(v * 100))
 
+## The library has new things in it: skies among them.
+func library_changed() -> void:
+	var o: OptionButton = _controls.sky
+	var keep := o.get_item_text(o.selected) if o.selected >= 0 else ""
+	o.clear()
+	for c in GnEnvironment.sky_choices():
+		o.add_item(c)
+	GnUi.select_text(o, keep)
+
+
 func refresh() -> void:
 	var ready := GnEnvironment.is_set_up()
 	_hint.visible = not ready

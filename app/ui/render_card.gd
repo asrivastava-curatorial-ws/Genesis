@@ -27,6 +27,7 @@ func _init() -> void:
 	grow_horizontal = Control.GROW_DIRECTION_BOTH
 	grow_vertical = Control.GROW_DIRECTION_BEGIN
 	offset_bottom = -14
+	z_index = 1
 	var room := MarginContainer.new()
 	for side in [["left", 10], ["right", 4], ["top", 5], ["bottom", 6]]:
 		room.add_theme_constant_override("margin_" + side[0], side[1])

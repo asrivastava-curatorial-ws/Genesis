@@ -29,6 +29,12 @@ var title := "Choose"
 var must_exist := true
 
 var edit: LineEdit
+## Whether the path can be changed now.
+var editable := true:
+	set(on):
+		editable = on
+		edit.editable = on
+		_browse.disabled = not on
 var path := "":
 	set(v):
 		path = v

@@ -8,6 +8,9 @@ extends VBoxContainer
 # objects and the properties of what is selected. Along the bottom, the status.
 # Every panel can be resized and hidden, and the layout is remembered.
 
+## The guide has come or gone.
+signal guide_moved
+
 const App := preload("res://app/core/app.gd")
 const GnHost := preload("res://addons/genesis/core/gn_host.gd")
 const GnPanel := preload("res://addons/genesis/ui/gn_panel.gd")
@@ -29,9 +32,13 @@ const CommandSearch := preload("res://app/ui/command_search.gd")
 const ShortcutsCard := preload("res://app/ui/shortcuts_card.gd")
 const RenderMenu := preload("res://app/ui/render_menu.gd")
 const RenderCard := preload("res://app/ui/render_card.gd")
+const PictureViewer := preload("res://app/ui/picture_viewer.gd")
+const Guide := preload("res://app/ui/guide.gd")
+const EmptyCard := preload("res://app/ui/empty_card.gd")
 const ActionRegistry := preload("res://app/core/action_registry.gd")
 const EditOps := preload("res://app/runtime/edit_ops.gd")
 const TransformGizmo := preload("res://app/runtime/transform_gizmo.gd")
+const Graphics := preload("res://app/runtime/graphics.gd")
 
 ## Menu titles and the commands in them; "-" is a divider.
 const MENUS := [
@@ -70,6 +77,9 @@ var view_bar: ViewBar
 var status_bar: StatusBar
 var search: CommandSearch
 var render_card: RenderCard
+var picture: PictureViewer
+var guide: Guide
+var empty_card: EmptyCard
 ## Build, Photo, Film or Share, and the step of it that is open.
 var mode := ""
 var step := ""
@@ -123,19 +133,24 @@ func _ready() -> void:
 	App.modules.brush.changed.connect(_refresh_hint)
 	App.logger.line_added.connect(_on_log_line)
 	App.settings.changed.connect(_on_setting)
+	App.library.changed.connect(_show_library)
 	resized.connect(_fit)
 	_set_tool(TransformGizmo.Mode.MOVE)
-	viewport_panel.show_grid = bool(App.settings.get_value("layout/grid", true))
+	viewport_panel.show_grid = bool(App.settings.get_value("layout/grid", false))
 	_apply_view_quality()
 	go("Build")
 	_refresh()
 	_refresh_messages()
+	_show_graphics()
+	_show_library()
 	_fit.call_deferred()
 
 
 func _on_setting(key: String) -> void:
 	if key == "view_quality":
 		_apply_view_quality()
+	elif key in ["graphics", "render_device"]:
+		_show_graphics()
 	elif key == "show_everything":
 		GnUi.show_everything = bool(App.settings.get_value("show_everything", false))
 		GnUi.apply_folds(genesis_panel)
@@ -144,7 +159,7 @@ func _on_setting(key: String) -> void:
 ## How hard the 3D view works while you edit. Renders are not affected.
 func _apply_view_quality() -> void:
 	var vp: SubViewport = viewport_panel.viewport
-	match str(App.settings.get_value("view_quality", "balanced")):
+	match Graphics.view_quality():
 		"fast":
 			vp.scaling_3d_scale = 0.6
 			vp.msaa_3d = Viewport.MSAA_DISABLED
@@ -159,6 +174,27 @@ func _apply_view_quality() -> void:
 			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 
 
+# The status bar's word on what draws and renders.
+func _show_graphics() -> void:
+	var c := Graphics.card()
+	var on := Graphics.cycles_on_card()
+	status_bar.show_gpu(c.short, c.kind != "software" and on != 0,
+		"3D view: %s. Photoreal pictures: %s. Click for the graphics check." % [c.way if c.way != "" else "off", Graphics.cycles_device() if on >= 0 else "not checked yet"])
+
+
+# How far the library is, while it is being fetched.
+func _show_library() -> void:
+	status_bar.show_job(App.library.words(), App.actions.run.bind("tools.library"))
+
+
+## New things in the library: the lists of models, materials and skies look again.
+func library_changed() -> void:
+	for section in ["Assets", "Materials", "Environment", "Landscape"]:
+		var page: Control = genesis_panel.page_named(section)
+		if page.has_method("library_changed"):
+			page.library_changed()
+
+
 func _exit_tree() -> void:
 	for id in _own_actions():
 		App.actions.remove(id)
@@ -171,6 +207,8 @@ func _exit_tree() -> void:
 		held.append([App.logger.line_added, _on_log_line])
 	if App.host:
 		held.append_array([[GnHost.undo_redo().changed, _refresh_menus], [GnHost.selection().selection_changed, _refresh]])
+	if App.library:
+		held.append([App.library.changed, _show_library])
 	if App.modules:
 		held.append_array([[App.modules.placer.changed, _refresh_hint], [App.modules.brush.changed, _refresh_hint]])
 	for pair in held:
@@ -243,6 +281,7 @@ func _register_actions() -> void:
 	_add("view.timeline", "Timeline", toggle_timeline, [K.key(KEY_T, true)])
 	_add("view.console", "Console", toggle_console, [K.key(KEY_J, true)])
 	_add("render.quick", "Render This View…", _open_render_menu, [K.key(KEY_F12)], _has_scene)
+	_add("help.guide", "First Steps", func(): guide.toggle(), [], _has_scene)
 	_add("help.shortcuts", "Keyboard and Mouse", _show_shortcuts, [K.key(KEY_F1)])
 
 
@@ -579,6 +618,19 @@ func _build_view() -> void:
 	render_card = RenderCard.new()
 	render_card.page = genesis_panel.page_named("Render")
 	_view_area.add_child(render_card)
+	empty_card = EmptyCard.new()
+	empty_card.ws = self
+	_view_area.add_child(empty_card)
+	guide = Guide.new()
+	guide.ws = self
+	_view_area.add_child(guide)
+	guide.visibility_changed.connect(guide_moved.emit)
+	guide.resized.connect(guide_moved.emit)
+	guide_moved.emit.call_deferred()
+	picture = PictureViewer.new()
+	picture.page = render_card.page
+	render_card.page.rendered.connect(picture.open)
+	_view_area.add_child(picture)
 	# Round corners like the panels', drawn over the picture's own square ones.
 	var corners := Control.new()
 	corners.name = "Corners"

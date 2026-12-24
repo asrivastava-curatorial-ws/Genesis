@@ -67,6 +67,20 @@ static func check_name(text: String) -> String:
 
 
 ## What is in a folder's manifest, or {} when it is not a project.
+## Where the small picture of a project is: the one that comes with a demo,
+## else the one the program took of its 3D view when it was saved last.
+static func picture_of(dir: String) -> String:
+	var own := dir.path_join("thumbnail.jpg")
+	var taken := taken_picture(dir)
+	return taken if FileAccess.file_exists(taken) else own
+
+
+## Where the program keeps the picture it takes of a project (with its own
+## things, not in the project's folder).
+static func taken_picture(dir: String) -> String:
+	return "user://pictures/%s.jpg" % dir.simplify_path().md5_text()
+
+
 static func manifest_of(dir: String) -> Dictionary:
 	var parsed: Variant = SettingsService.read_json(dir.path_join(MANIFEST))
 	return parsed if parsed is Dictionary else {}

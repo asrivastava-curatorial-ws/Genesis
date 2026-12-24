@@ -35,6 +35,11 @@ const GnFileDialog := preload("res://addons/genesis/core/gn_file_dialog.gd")
 const GnPathField := preload("res://addons/genesis/ui/gn_path_field.gd")
 const GnUi := preload("res://addons/genesis/ui/gn_ui.gd")
 const Walkthrough := preload("res://app/runtime/walkthrough.gd")
+const Templates := preload("res://app/templates.gd")
+const GraphicsDialog := preload("res://app/ui/graphics_dialog.gd")
+const LibraryDialog := preload("res://app/ui/library_dialog.gd")
+const LibraryService := preload("res://app/runtime/library_service.gd")
+const GnCameras := preload("res://addons/genesis/core/gn_cameras.gd")
 
 var screen: Control
 ## This copy of the program only shows a project from inside (--walk): no
@@ -47,8 +52,8 @@ var _settings_dialog: AcceptDialog
 
 
 func _ready() -> void:
-	GenesisTheme.apply(get_tree())
 	_start_services()
+	_take_looks()
 	_restore_window()
 	_register_actions()
 	_toasts = ToastHost.new()
@@ -122,6 +127,9 @@ func _start_services() -> void:
 	App.projects = ProjectService.new(scenes, App.settings)
 	App.modules = ModuleHost.new()
 	add_child(App.modules)
+	host.library_dir = str(App.settings.get_value("library_dir", ""))
+	App.library = LibraryService.new()
+	add_child(App.library)
 	var studio := PreviewStudio.new()
 	add_child(studio)
 	host.studio = studio
@@ -135,11 +143,52 @@ func _start_services() -> void:
 	print("Dependencies:\n" + Dependencies.report())
 
 
+# The palette and the typeface from the settings, on the whole program.
+func _take_looks() -> void:
+	GenesisTheme.choose(str(App.settings.get_value("palette", "night")), str(App.settings.get_value("typeface", "JetBrains Mono")))
+	GenesisTheme.apply(get_tree())
+	GnUi.show_everything = bool(App.settings.get_value("show_everything", false))
+
+
+## Shows the program in another palette or typeface at once: the screen that
+## is up is made again (the project stays open, and the view where it is).
+func change_looks() -> void:
+	_take_looks()
+	var at: Transform3D
+	var fov := 0.0
+	var section := ""
+	if screen is Workspace:
+		at = screen.viewport_panel.camera.global_transform
+		fov = screen.viewport_panel.camera.fov
+		section = screen.genesis_panel.current_section()
+		_show_workspace()
+		var eye := Camera3D.new()
+		add_child(eye)
+		eye.global_transform = at
+		eye.fov = fov
+		screen.viewport_panel.look_through(eye)
+		eye.queue_free()
+		screen.show_page(section)
+	elif screen:
+		_show_project_manager()
+
+
+# The smallest window the panels fit in, at the interface's size, on this screen.
+func _fit_window() -> void:
+	var w := get_window()
+	var scale := float(App.settings.get_value("ui_scale", 1.0))
+	w.content_scale_factor = scale
+	var least := Vector2i(Vector2(App.MIN_WINDOW) * scale)
+	if DisplayServer.get_name() != "headless":
+		var usable := DisplayServer.screen_get_usable_rect(w.current_screen).size
+		least = Vector2i(mini(least.x, usable.x), mini(least.y, usable.y))
+	w.min_size = least
+
+
 func _restore_window() -> void:
 	var w := get_window()
 	w.title = App.NAME
-	w.min_size = App.MIN_WINDOW
-	w.content_scale_factor = float(App.settings.get_value("ui_scale", 1.0))
+	_fit_window()
 	if DisplayServer.get_name() == "headless":
 		return
 	var usable := DisplayServer.screen_get_usable_rect(w.current_screen)
@@ -184,6 +233,9 @@ func _register_actions() -> void:
 	A.add("help.about", "About %s" % App.NAME, about)
 	A.add("help.logs", "Show the Log Folder", _show_logs)
 	A.add("tools.dependencies", "Other Programs…", dependencies)
+	A.add("tools.graphics", "Graphics Card…", graphics)
+	A.add("tools.library", "Asset Library…", library)
+	A.add("view.fullscreen", "Full Screen", _toggle_fullscreen, [K.key(KEY_F11)])
 	A.add("help.docs", "Documentation", _open_docs, [])
 
 
@@ -254,6 +306,43 @@ static func _step_name(action: String) -> String:
 	return n.substr(0, 1).to_upper() + n.substr(1) if n != "" else n
 
 
+## What the graphics card is and does; how fast it is.
+func graphics() -> void:
+	var d := GraphicsDialog.new()
+	d.visibility_changed.connect(func(): if not d.visible: d.queue_free())
+	add_child(d)
+	d.ask()
+
+
+## The free library, fetched in one go.
+func library() -> void:
+	var d := LibraryDialog.new()
+	d.visibility_changed.connect(func(): if not d.visible: d.queue_free())
+	add_child(d)
+	d.ask()
+
+
+## The library is in another folder now, or has new things in it: what lists it looks again.
+func library_changed() -> void:
+	App.host.library_dir = str(App.settings.get_value("library_dir", ""))
+	if screen is Workspace:
+		screen.library_changed()
+	elif screen and screen.has_method("refresh"):
+		screen.refresh()
+
+
+func _toggle_fullscreen() -> void:
+	var w := get_window()
+	if w.mode == Window.MODE_FULLSCREEN:
+		w.mode = Window.MODE_MAXIMIZED if _was_maximized else Window.MODE_WINDOWED
+	else:
+		_was_maximized = w.mode == Window.MODE_MAXIMIZED
+		w.mode = Window.MODE_FULLSCREEN
+
+
+var _was_maximized := false
+
+
 func dependencies() -> void:
 	var d := DependenciesDialog.new()
 	d.visibility_changed.connect(func(): if not d.visible: d.queue_free())
@@ -280,6 +369,10 @@ func _on_setting(key: String) -> void:
 		_apply_osc()
 	elif key == "system_file_dialogs":
 		GnFileDialog.system_dialogs = bool(App.settings.get_value("system_file_dialogs", true))
+	elif key == "ui_scale":
+		_fit_window()
+	elif key in ["palette", "typeface"]:
+		change_looks.call_deferred()
 
 
 func _apply_osc() -> void:
@@ -301,15 +394,36 @@ func _show_logs() -> void:
 
 
 # ------------------------------------------------------------ the commands
-func new_project() -> void:
-	confirm_unsaved(_new_project_now)
+func new_project(template := "") -> void:
+	confirm_unsaved(_new_project_now.bind(template))
 
 
-func _new_project_now() -> void:
+func _new_project_now(template := "") -> void:
 	var d := NewProjectDialog.new()
 	d.visibility_changed.connect(func(): if not d.visible: d.queue_free())
 	add_child(d)
-	d.ask()
+	d.ask(template)
+
+
+## Makes a project from one of the templates and opens it, looking through its
+## first view. Returns "" or why it could not be made.
+func make_project(parent: String, project: String, template := "") -> String:
+	DirAccess.make_dir_recursive_absolute(parent)
+	var err: String = App.projects.create(parent, project)
+	if err != "":
+		return err
+	if screen is Workspace:
+		screen.guide.holding = true
+	Templates.fill(template)
+	err = App.scenes.save()
+	App.scenes.reset_history()
+	if screen is Workspace:
+		screen.guide.holding = false
+		GnHost.selection().clear()
+		var cams := GnCameras.cameras()
+		if not cams.is_empty():
+			screen.viewport_panel.look_through(cams[0])
+	return err
 
 
 func open_project() -> void:
@@ -560,7 +674,8 @@ func relink() -> void:
 func save_scene() -> void:
 	var err: String = App.scenes.save()
 	if err == "":
-		App.notify.success("Saved %s." % App.scenes.path.get_file())
+		App.notify.success("Saved.")
+		_keep_picture()
 	else:
 		App.notify.error("The scene was not saved.", err)
 
@@ -570,7 +685,26 @@ func close_project() -> void:
 
 
 func _close_project_now() -> void:
+	_keep_picture()
 	App.projects.close()
+
+
+# A small picture of the 3D view, for the project's card on the start page.
+func _keep_picture() -> void:
+	if not screen is Workspace or not App.projects.is_open() or DisplayServer.get_name() == "headless" or App.settings.path.contains("smoke"):
+		return
+	var tex: ViewportTexture = screen.viewport_panel.viewport.get_texture()
+	var img: Image = tex.get_image() if tex else null
+	if img == null or img.is_empty():
+		return
+	img.convert(Image.FORMAT_RGB8)
+	var size := img.get_size()
+	var cut := Vector2i(mini(size.x, size.y * 16 / 9), mini(size.y, size.x * 9 / 16))
+	img = img.get_region(Rect2i((size - cut) / 2, cut))
+	img.resize(480, 270, Image.INTERPOLATE_LANCZOS)
+	var file := ProjectService.taken_picture(App.projects.folder)
+	DirAccess.make_dir_recursive_absolute(file.get_base_dir())
+	img.save_jpg(file, 0.86)
 
 
 func preferences() -> void:
@@ -598,6 +732,7 @@ func request_quit() -> void:
 
 
 func _quit_now() -> void:
+	_keep_picture()
 	_save_window()
 	App.settings.save()
 	get_tree().quit()

@@ -81,7 +81,7 @@ func refresh() -> void:
 		_list.add_item(cam.name)
 	# A view picked in the 3D view, the scene list or the tray is the one this page is about.
 	var picked := GnHost.selected_nodes()
-	if picked.size() == 1 and picked[0] in _cams:
+	if picked.size() == 1 and picked[0] is Camera3D and picked[0] in _cams:
 		keep = picked[0]
 	var i := _cams.find(keep)
 	if i >= 0:

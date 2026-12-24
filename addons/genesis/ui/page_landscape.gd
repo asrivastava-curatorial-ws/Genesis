@@ -142,6 +142,11 @@ func _fill_plants() -> void:
 			_plants.set_item_icon(i, icon)
 
 
+## The library has new things in it.
+func library_changed() -> void:
+	refresh()
+
+
 ## Puts the brush down.
 func stop_painting() -> void:
 	if _paint.button_pressed:

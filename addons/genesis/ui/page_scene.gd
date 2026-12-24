@@ -73,7 +73,6 @@ func _init() -> void:
 	_site_status = GnUi.note(site, "")
 
 	_status = GnUi.note(self, "")
-	_status.visible = false
 
 	var tape := GnUi.section(self, "Measure", "A tape measure in the 3D view")
 	GnUi.note(tape, "Click two points in the 3D view; a dimension stays there. Right-click or Esc starts again.")
@@ -126,8 +125,7 @@ func refresh() -> void:
 	elif not root is Node3D:
 		_status.text = "This scene isn't 3D. Oriel works in 3D scenes."
 	else:
-		_status.text = "Sun, sky and ground are in." if GnEnvironment.is_set_up() else ""
-	_status.visible = _status.text != "" and not GnEnvironment.is_set_up()
+		_status.text = ""
 	_setup_button.disabled = root == null or not root is Node3D or GnEnvironment.is_set_up()
 	_setup_button.visible = not GnEnvironment.is_set_up()
 	# The editor uses its own setting; the program finds Blender itself (the
@@ -138,16 +136,9 @@ func refresh() -> void:
 	var builtin := ""
 	if blender == "" and not GnHost.supports("editor_import"):
 		builtin = load("res://addons/genesis/core/gn_blender.gd").at_hand()
-	if blender != "":
-		_blender.text = "Blender is ready for .blend files."
-	elif builtin != "":
-		_blender.text = "The built-in Blender engine reads .blend files. To use a Blender of your own instead, tell Oriel where it is with Find Blender…"
-	else:
-		_blender.text = "Blender isn't found, so .blend files can't be brought in directly. GLB, FBX and OBJ work without it; install Blender, or tell Oriel where it is with Find Blender…"
-	_blender.tooltip_text = blender if blender != "" else builtin
-	# With the engine built in there is nothing to say and nothing to find.
-	_blender.visible = builtin == "" and blender == ""
-	_find_blender.visible = _blender.visible
+	# With an engine built in, or a Blender on the computer, there is nothing to say and nothing to find.
+	_blender.text = "" if blender != "" or builtin != "" else "Blender isn't found, so .blend files can't be brought in directly. GLB, FBX and OBJ work without it; install Blender, or tell Oriel where it is with Find Blender…"
+	_find_blender.visible = _blender.text != ""
 
 
 # A new scene with the world already in it: the scene a user wants in 95% of

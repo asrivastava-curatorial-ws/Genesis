@@ -217,6 +217,26 @@ static func _holder(key: String) -> Node:
 	return world()
 
 
+# What the values that are not the sun's or the sky's change in the environment.
+static func _air(key: String, v: Variant, env: Environment) -> Array:
+	match key:
+		"exposure":
+			return [[env, "tonemap_exposure", pow(2.0, float(v))]]
+		"fog":
+			return [[env, "fog_enabled", float(v) > 0.0], [env, "fog_density", 0.004 * float(v)]]
+		"ambient":
+			return [[env, "ambient_light_energy", float(v)]]
+		"bounce":
+			return _bounce(env, bool(v) and not bounce_held)
+		"haze":
+			# Volumetric fog: light scatters in it, so spotlights show as beams.
+			# Nearly even scattering, like stage haze: beams read from any angle,
+			# not only when they point at the camera.
+			return [[env, "volumetric_fog_enabled", float(v) > 0.0], [env, "volumetric_fog_density", 0.03 * float(v)],
+				[env, "volumetric_fog_anisotropy", 0.2], [env, "volumetric_fog_length", 80.0]]
+	return []
+
+
 # Sets one creative value and every Godot property it drives, as one undo
 # step that merges while a slider is dragged.
 static func apply(key: String, v: Variant, undoable := true) -> void:
@@ -233,23 +253,8 @@ static func apply(key: String, v: Variant, undoable := true) -> void:
 					"volumetric_clouds"]:
 				vals[k] = v if k == key else value(k)
 			changes.append_array(_sun_and_sky(light, env, vals, key == "sky"))
-		"exposure":
-			changes.append([env, "tonemap_exposure", pow(2.0, v)])
-		"fog":
-			changes.append([env, "fog_enabled", v > 0.0])
-			changes.append([env, "fog_density", 0.004 * v])
-		"ambient":
-			changes.append([env, "ambient_light_energy", v])
-		"bounce":
-			changes.append_array(_bounce(env, bool(v) and not bounce_held))
-		"haze":
-			# Volumetric fog: light scatters in it, so spotlights show as beams.
-			changes.append([env, "volumetric_fog_enabled", v > 0.0])
-			changes.append([env, "volumetric_fog_density", 0.03 * v])
-			# Nearly even scattering, like stage haze: beams read from any angle,
-			# not only when they point at the camera.
-			changes.append([env, "volumetric_fog_anisotropy", 0.2])
-			changes.append([env, "volumetric_fog_length", 80.0])
+		_:
+			changes.append_array(_air(key, v, env))
 	if undoable:
 		GnScene.set_props("Genesis: %s" % key.capitalize(), changes)
 	else:
@@ -274,15 +279,10 @@ static func apply_many(values: Dictionary, action: String, also: Array = []) -> 
 	changes.append_array(_sun_and_sky(light, env, sky_values, true))
 	for key in values:
 		changes.append([_holder(key), "metadata/gn_" + key, values[key]])
-		match key:
-			"exposure":
-				changes.append([env, "tonemap_exposure", pow(2.0, float(values[key]))])
-			"fog":
-				changes.append([env, "fog_enabled", float(values[key]) > 0.0])
-				changes.append([env, "fog_density", 0.004 * float(values[key])])
-			"ambient":
-				changes.append([env, "ambient_light_energy", float(values[key])])
+		changes.append_array(_air(key, values[key], env))
 	GnScene.set_props(action, changes)
+	if values.has("bounce"):
+		keep_bounce()
 
 
 # Bounced light in the view: the sun's and the sky's light reaches a surface

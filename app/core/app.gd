@@ -9,7 +9,7 @@ const GnCaches := preload("res://addons/genesis/core/gn_caches.gd")
 const Picker := preload("res://app/runtime/picker.gd")
 
 const NAME := "Oriel"
-const VERSION := "1.0.0-rc6"
+const VERSION := "1.0.0-rc7"
 const MIN_WINDOW := Vector2i(1100, 680)
 
 static var settings: RefCounted
@@ -20,6 +20,7 @@ static var scenes: RefCounted
 static var projects: RefCounted
 static var host: RefCounted
 static var modules: Node
+static var library: Node
 static var main: Node
 
 
@@ -46,6 +47,7 @@ static func shutdown() -> void:
 	if logger:
 		logger.shutdown()
 	modules = null
+	library = null
 	projects = null
 	scenes = null
 	host = null

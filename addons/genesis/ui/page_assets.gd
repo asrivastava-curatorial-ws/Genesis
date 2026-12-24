@@ -249,6 +249,11 @@ func refresh() -> void:
 		_info.text = "%d model(s) left out: they have no licence record (.license.json) beside them." % result.unlicensed.size()
 
 
+## The library has new things in it.
+func library_changed() -> void:
+	refresh()
+
+
 func _fill() -> void:
 	_list.clear()
 	_shown.clear()

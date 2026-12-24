@@ -608,7 +608,11 @@ static func _windows(t: Theme) -> void:
 	t.set_constant("resize_margin", "Window", 6)
 	t.set_icon("close", "Window", icon("close", 18))
 	t.set_icon("close_pressed", "Window", icon("close", 18, P.FG))
-	t.set_stylebox("panel", "AcceptDialog", box(P.PANEL, Color(0, 0, 0, 0), 0, 12, 20, 16))
+	# (Square at the top, where it meets the title bar.)
+	var inside := box(P.PANEL, Color(0, 0, 0, 0), 0, 12, 20, 16)
+	inside.corner_radius_top_left = 0
+	inside.corner_radius_top_right = 0
+	t.set_stylebox("panel", "AcceptDialog", inside)
 	t.set_constant("buttons_separation", "AcceptDialog", 10)
 	t.set_constant("buttons_min_height", "AcceptDialog", 38)
 	t.set_constant("buttons_min_width", "AcceptDialog", 104)
@@ -786,9 +790,9 @@ static func _panel_kinds(t: Theme) -> void:
 	floating.shadow_size = 5
 	floating.shadow_offset = Vector2(0, 2)
 	var popover := t.get_stylebox("panel", "Popover") as StyleBoxFlat
-	popover.shadow_color = P.SHADOW
-	popover.shadow_size = 24
-	popover.shadow_offset = Vector2(0, 8)
+	popover.shadow_color = Color(P.SHADOW, 0.4)
+	popover.shadow_size = 12
+	popover.shadow_offset = Vector2(0, 5)
 	# A key on the keyboard: a small raised cap.
 	_kind(t, "Kbd", "PanelContainer")
 	var kbd := box(P.RAISED, P.LINE_STRONG, 1, 5, 7, 2)

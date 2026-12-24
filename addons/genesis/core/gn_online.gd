@@ -59,11 +59,22 @@ static func online_dir() -> String:
 
 # ------------------------------------------------------------------ the record
 
+# The record as it was read last, and what file that was: with thousands of
+# assets in it, it is not read again for every question.
+static var _read := {}
+static var _read_from := ""
+
+
 static func manifest() -> Dictionary:
 	var p := online_dir().path_join("manifest.json")
 	if FileAccess.file_exists(p):
+		var stamp := "%s|%d|%d" % [p, FileAccess.get_modified_time(p), FileAccess.get_size(p)]
+		if stamp == _read_from:
+			return _read
 		var d = JSON.parse_string(FileAccess.get_file_as_string(p))
 		if d is Dictionary and d.get("assets") is Dictionary:
+			_read = d
+			_read_from = stamp
 			return d
 	return {"schema": 1, "assets": {}}
 
@@ -98,18 +109,20 @@ static func _save_manifest(m: Dictionary) -> void:
 		DirAccess.copy_absolute(p, p + ".bak")
 		DirAccess.remove_absolute(p)
 	DirAccess.rename_absolute(tmp, p)
+	_read = m
+	_read_from = "%s|%d|%d" % [p, FileAccess.get_modified_time(p), FileAccess.get_size(p)]
 
 
 # ------------------------------------------------------------------ searching
 
 ## Searches one source. Returns {"error": "", "items": [{source, id, name,
 ## kind, author, license, thumb_url, ...}]}.
-static func search(source: String, kind: String, text: String, host: Node, free_only := true) -> Dictionary:
+static func search(source: String, kind: String, text: String, host: Node, free_only := true, everything := false) -> Dictionary:
 	match source:
 		"polyhaven":
-			return await _ph_search(kind, text, host)
+			return await _ph_search(kind, text, host, 100000 if everything else 120)
 		"ambientcg":
-			return await _acg_search(kind, text, host)
+			return await _acg_all(kind, host) if everything else await _acg_search(kind, text, host)
 		"blendkit":
 			var Bk = load("res://addons/genesis/core/gn_blendkit.gd")
 			return await Bk.search(host, kind, text, free_only)
@@ -137,7 +150,7 @@ static func _ph_list(kind: String, host: Node) -> Dictionary:
 	return {}
 
 
-static func _ph_search(kind: String, text: String, host: Node) -> Dictionary:
+static func _ph_search(kind: String, text: String, host: Node, most := 120) -> Dictionary:
 	var all := await _ph_list(kind, host)
 	if all.is_empty():
 		return {"error": "Poly Haven could not be reached. Check the internet connection.", "items": []}
@@ -157,15 +170,41 @@ static func _ph_search(kind: String, text: String, host: Node) -> Dictionary:
 			"thumb_url": _ph_thumb(id), "categories": a.get("categories", []),
 			"dimensions": a.get("dimensions", []), "popularity": int(a.get("download_count", 0))})
 	items.sort_custom(func(x, y): return x.popularity > y.popularity)
-	return {"error": "", "items": items.slice(0, 120)}
+	return {"error": "", "items": items.slice(0, most)}
 
 
 static func _acg_type(kind: String) -> String:
 	return {"skies": "hdri", "materials": "material", "models": "3d-model"}.get(kind, "material")
 
 
-static func _acg_search(kind: String, text: String, host: Node) -> Dictionary:
-	var q := "%s?type=%s&limit=100&sort=popular&include=title,thumbnails,downloads,dimensions,tags" % [ACG_API, _acg_type(kind)]
+## Everything ambientCG has of a kind, a hundred at a time.
+static func _acg_all(kind: String, host: Node) -> Dictionary:
+	var items: Array = []
+	var seen := {}
+	for page in 60:
+		var r: Dictionary = await _acg_search(kind, "", host, page * 100)
+		if str(r.error) != "":
+			return {"error": "" if not items.is_empty() else r.error, "items": items}
+		var fresh := 0
+		for it in r.items:
+			if not seen.has(it.id):
+				seen[it.id] = true
+				items.append(it)
+				fresh += 1
+		if fresh == 0 or r.items.size() < 100:
+			break
+	return {"error": "", "items": items}
+
+
+static func _acg_api() -> String:
+	var e := OS.get_environment("ORIEL_AMBIENTCG_API")
+	return e if e != "" else ACG_API
+
+
+static func _acg_search(kind: String, text: String, host: Node, from := 0) -> Dictionary:
+	var q := "%s?type=%s&limit=100&sort=popular&include=title,thumbnails,downloads,dimensions,tags" % [_acg_api(), _acg_type(kind)]
+	if from > 0:
+		q += "&offset=%d" % from
 	if text.strip_edges() != "":
 		q += "&q=" + text.strip_edges().uri_encode()
 	var data = await GnDownload.get_json(q, host)
@@ -560,15 +599,38 @@ static func starter_pack() -> Dictionary:
 	return d if d is Dictionary else {}
 
 
-## Downloads the starter pack (`size`: small, standard or large), asset by
-## asset; what is already here is kept. `progress` gets (done, total, line).
-## Returns {"done": n, "failed": [...], "stopped": bool}.
-static func get_starter_pack(size: String, host: Node, progress := Callable(), cancelled := Callable()) -> Dictionary:
-	var pack := starter_pack()
+## How large each pack is, about, in megabytes ("everything" is an estimate:
+## it is whatever the sources have by now).
+const PACK_MB := {"small": 150, "standard": 700, "large": 2500, "everything": 25000}
+
+
+## What a pack (small, standard, large, everything) is made of, asked of the
+## sources: {"items": [[item, resolution]...], "errors": [words...]}.
+static func plan_pack(size: String, host: Node, cancelled := Callable()) -> Dictionary:
 	var plan: Array = []
-	for group in pack.get("groups", []):
+	var errors: Array = []
+	if size == "everything":
+		# Every sky, material and model there is, at the size that suits work on a screen;
+		# the favourites of the standard pack come first, so they are there soonest.
+		var first := await plan_pack("standard", host, cancelled)
+		plan.append_array(first.items)
+		errors.append_array(first.errors)
+		var in_plan := {}
+		for p in plan:
+			in_plan[key(str(p[0].source), str(p[0].id))] = true
+		for g in [["polyhaven", "models", "1k"], ["polyhaven", "materials", "1k"], ["ambientcg", "materials", "1k"], ["polyhaven", "skies", "2k"]]:
+			if cancelled.is_valid() and cancelled.call():
+				break
+			var r: Dictionary = await search(g[0], g[1], "", host, true, true)
+			if str(r.error) != "" and not str(r.error) in errors:
+				errors.append(str(r.error))
+			for it in r.items:
+				if not in_plan.has(key(str(it.source), str(it.id))):
+					plan.append([it, g[2]])
+		return {"items": plan, "errors": errors}
+	for group in starter_pack().get("groups", []):
 		var count: int = int(group.get("count", {}).get(size, 0))
-		if count <= 0:
+		if count <= 0 or (cancelled.is_valid() and cancelled.call()):
 			continue
 		var res: String = str(group.get("resolution", {}).get(size, "2k"))
 		if str(group.get("requires", "")) == "login":
@@ -588,8 +650,8 @@ static func get_starter_pack(size: String, host: Node, progress := Callable(), c
 			continue
 		var r: Dictionary = await search(str(group.source), str(group.kind), "", host)
 		if str(r.error) != "":
-			if progress.is_valid():
-				progress.call(0, 0, r.error)
+			if not str(r.error) in errors:
+				errors.append(str(r.error))
 			continue
 		var wanted: Array = []
 		var by_id := {}
@@ -613,6 +675,23 @@ static func get_starter_pack(size: String, host: Node, progress := Callable(), c
 			wanted.append(it)
 		for it in wanted:
 			plan.append([it, res])
+	return {"items": plan, "errors": errors}
+
+
+## Whether an error means the source itself cannot be reached (so the rest of it need not be tried now).
+static func is_unreachable(error: String) -> bool:
+	return error.contains("Could not reach") or error.contains("Could not connect") or error.contains("did not answer") or error.contains("No answer")
+
+
+## Downloads a pack, asset by asset; what is already here is kept.
+## `progress` gets (done, total, line).
+## Returns {"done": n, "failed": [...], "stopped": bool, "total": n}.
+static func get_starter_pack(size: String, host: Node, progress := Callable(), cancelled := Callable()) -> Dictionary:
+	var planned := await plan_pack(size, host, cancelled)
+	var plan: Array = planned.items
+	if progress.is_valid():
+		for e in planned.errors:
+			progress.call(0, 0, e)
 	var done := 0
 	var failed: Array = []
 	var down := {}      # sources that could not be reached this time
@@ -631,8 +710,7 @@ static func get_starter_pack(size: String, host: Node, progress := Callable(), c
 			done += 1
 		else:
 			failed.append("%s: %s" % [it.name, r.error])
-			var e := str(r.error)
-			if e.contains("Could not reach") or e.contains("Could not connect") or e.contains("did not answer") or e.contains("No answer"):
+			if is_unreachable(str(r.error)):
 				down[it.source] = true
 	return {"done": done, "failed": failed, "stopped": false, "total": plan.size()}
 

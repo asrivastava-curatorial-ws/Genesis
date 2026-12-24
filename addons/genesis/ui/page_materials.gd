@@ -221,6 +221,11 @@ func refresh() -> void:
 	_show_surface()
 
 
+## The library has new things in it.
+func library_changed() -> void:
+	_fill_presets()
+
+
 func _fill_presets() -> void:
 	_preset_paths = GnMaterials.presets()
 	_layer_preset.clear()

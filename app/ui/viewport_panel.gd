@@ -32,6 +32,8 @@ const P := preload("res://addons/genesis/ui/gn_palette.gd")
 signal view_changed
 ## A surface was clicked: the mesh it is on and its number there.
 signal surface_clicked(shape: MeshInstance3D, surface: int)
+## The person has turned, moved or walked the view with the mouse (when they let go).
+signal looked_around
 
 const DEFAULT_PIVOT := Vector3.ZERO
 const DEFAULT_DISTANCE := 28.0
@@ -50,7 +52,8 @@ const INK := Color("#f4f7fb")
 var viewport: SubViewport
 var camera: Camera3D
 var gizmo := TransformGizmo.new()
-var show_grid := true:
+## The grid shows when it is asked for, and by itself while something is being moved.
+var show_grid := false:
 	set(v):
 		show_grid = v
 		if _grid:
@@ -82,6 +85,7 @@ var _attached: Node
 # What the mouse is doing: "", "orbit", "pan", "look", "gizmo", "box", "click".
 var _drag := ""
 var _press_at := Vector2.ZERO
+var _look_from := Vector2.ZERO
 var _mouse := Vector2.ZERO
 var _fly := Vector3.ZERO
 ## How far down the bars that float along the top reach.
@@ -493,12 +497,18 @@ func _on_button(e: InputEventMouseButton) -> void:
 				distance *= pow(f, maxf(e.factor, 1.0))
 				_apply_camera()
 		MOUSE_BUTTON_MIDDLE:
+			if not e.pressed and _drag in ["orbit", "pan"]:
+				looked_around.emit()
 			_drag = ("pan" if e.shift_pressed else "orbit") if e.pressed else ""
 		MOUSE_BUTTON_RIGHT:
 			if e.pressed and gizmo.dragging:
 				gizmo.cancel()
+				_grid.visible = show_grid
 				_drag = ""
 			else:
+				if not e.pressed and _drag == "look" and e.position.distance_to(_look_from) > 12.0:
+					looked_around.emit()
+				_look_from = e.position
 				_drag = "look" if e.pressed else ""
 				if not e.pressed:
 					_fly = Vector3.ZERO
@@ -511,12 +521,14 @@ func _on_button(e: InputEventMouseButton) -> void:
 				var h := gizmo.hit(camera, e.position)
 				if h != "" and gizmo.begin(camera, e.position, h):
 					_drag = "gizmo"
+					_grid.visible = true
 					return
 				_drag = "click"
 			else:
 				match _drag:
 					"gizmo":
 						gizmo.finish()
+						_grid.visible = show_grid
 					"click":
 						_click(e.position, e.ctrl_pressed or e.meta_pressed or e.shift_pressed)
 					"box":
@@ -570,8 +582,14 @@ func _on_key(e: InputEventKey) -> void:
 			_fly = _fly.clamp(-Vector3.ONE, Vector3.ONE)
 			accept_event()
 			return
+	if e.pressed and not e.echo and e.keycode == KEY_TAB:
+		# (Here, before the interface takes Tab to mean "the next control".)
+		App.actions.run("view.only")
+		accept_event()
+		return
 	if e.pressed and e.keycode == KEY_ESCAPE and gizmo.dragging:
 		gizmo.cancel()
+		_grid.visible = show_grid
 		_drag = ""
 		accept_event()
 		_redraw()
@@ -818,32 +836,52 @@ func _draw_axes() -> void:
 		_overlay.draw_string(_overlay.get_theme_default_font(), tip + Vector2(-4, 5), labels[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, TransformGizmo.AXIS_COLOURS[i])
 
 
-# A floor grid of the view, not the scene: metres, with every tenth line
-# stronger and the X and Z axes in their colours.
+# A floor grid of the view, not the scene: a line every metre, a stronger one
+# every ten, the X and Z axes in their colours. It fades with distance, and
+# with how close the lines come to each other, so it never swims or glares.
+const GRID_SHADER := """shader_type spatial;
+render_mode unshaded, shadows_disabled, ambient_light_disabled, fog_disabled, depth_draw_never, cull_disabled;
+uniform vec3 x_colour : source_color;
+uniform vec3 z_colour : source_color;
+varying vec3 at;
+void vertex() { at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+float lines(vec2 p, float wide) {
+	vec2 w = fwidth(p);
+	vec2 d = abs(fract(p - 0.5) - 0.5) / max(w, vec2(1e-5));
+	float far = clamp(1.0 - max(w.x, w.y) * 2.0, 0.0, 1.0);
+	return clamp(wide + 0.5 - min(d.x, d.y), 0.0, 1.0) * far;
+}
+void fragment() {
+	float ones = lines(at.xz, 0.5) * 0.16;
+	float tens = lines(at.xz / 10.0, 0.7) * 0.30;
+	vec2 w = fwidth(at.xz);
+	float on_x = clamp(1.4 - abs(at.z) / max(w.y, 1e-5), 0.0, 1.0);
+	float on_z = clamp(1.4 - abs(at.x) / max(w.x, 1e-5), 0.0, 1.0);
+	vec3 c = mix(vec3(0.72), x_colour, on_x);
+	c = mix(c, z_colour, on_z);
+	float a = max(max(ones, tens), max(on_x, on_z) * 0.55);
+	float away = length(at.xz - CAMERA_POSITION_WORLD.xz);
+	ALBEDO = c;
+	ALPHA = a * (1.0 - smoothstep(25.0, 90.0, away));
+}
+"""
+
+
 static func _make_grid() -> MeshInstance3D:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_LINES)
-	var half := 100
-	for i in range(-half, half + 1):
-		var a := 0.5 if i % 10 == 0 else 0.18
-		var cx := TransformGizmo.AXIS_COLOURS[2] if i == 0 else Color(0.8, 0.8, 0.8, a)
-		var cz := TransformGizmo.AXIS_COLOURS[0] if i == 0 else Color(0.8, 0.8, 0.8, a)
-		st.set_color(cx)
-		st.add_vertex(Vector3(i, 0.005, -half))
-		st.set_color(cx)
-		st.add_vertex(Vector3(i, 0.005, half))
-		st.set_color(cz)
-		st.add_vertex(Vector3(-half, 0.005, i))
-		st.set_color(cz)
-		st.add_vertex(Vector3(half, 0.005, i))
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.vertex_color_use_as_albedo = true
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var shader := Shader.new()
+	shader.code = GRID_SHADER
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	mat.set_shader_parameter("x_colour", TransformGizmo.AXIS_COLOURS[0])
+	mat.set_shader_parameter("z_colour", TransformGizmo.AXIS_COLOURS[2])
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(400, 400)
+	plane.material = mat
 	var mi := MeshInstance3D.new()
 	mi.name = "Grid"
-	mi.mesh = st.commit()
-	mi.material_override = mat
+	mi.mesh = plane
+	mi.position.y = 0.012
+	mi.visible = false
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# On the view-only layer, so renders leave it out.
 	mi.layers = 1 << (GnHost.VIEW_ONLY_LAYER - 1)

@@ -98,11 +98,32 @@ def _redirect_output(path):
     if not path:
         return
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
-    sys.stdout.flush()
-    sys.stderr.flush()
+    # (Started by a windowed program on Windows, there may be no output to begin with.)
+    for stream in (sys.stdout, sys.stderr):
+        if stream is not None:
+            stream.flush()
     os.dup2(fd, 1)
     os.dup2(fd, 2)
     os.close(fd)
+    if sys.stdout is None:
+        sys.stdout = open(1, "w", encoding="utf-8", errors="replace", closefd=False)
+    if sys.stderr is None:
+        sys.stderr = open(2, "w", encoding="utf-8", errors="replace", closefd=False)
+
+
+def swap(tmp, path, must=True):
+    """A finished file in the place of the old one, in one step, so whoever
+    reads it never sees half of it. On Windows that is refused for as long as
+    the reader has the old one open: a moment later it goes through."""
+    for i in range(40):
+        try:
+            os.replace(tmp, path)
+            return True
+        except PermissionError:
+            time.sleep(0.01 + 0.005 * i)
+    if must:
+        os.replace(tmp, path)
+    return False
 
 
 _redirect_output(LOG_PATH)
@@ -137,7 +158,7 @@ class Status:
         tmp = self.path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(self.data, f)
-        os.replace(tmp, self.path)
+        swap(tmp, self.path, must=False)
 
     def set(self, force=True, **kw):
         self.data.update(kw)
@@ -389,8 +410,9 @@ def read_exr(path):
     return out
 
 
-def write_png(path, img):
-    """img: (h, w, 3 or 4) uint8 or uint16. Written atomically."""
+def write_png(path, img, level=6):
+    """img: (h, w, 3 or 4) uint8 or uint16. Written atomically. `level`: how
+    hard it is packed, 1 (at once) to 9."""
     h, w, c = img.shape
     depth = 16 if img.dtype == np.uint16 else 8
     ctype = 6 if c == 4 else 2
@@ -401,7 +423,7 @@ def write_png(path, img):
     raw = np.empty((h, rows.shape[1] + 1), dtype=np.uint8)
     raw[:, 0] = 0
     raw[:, 1:] = rows
-    comp = zlib.compress(raw.tobytes(), 6)
+    comp = zlib.compress(raw.tobytes(), level)
 
     def chunk(tag, data):
         return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
@@ -411,7 +433,7 @@ def write_png(path, img):
     tmp = path + ".part"
     with open(tmp, "wb") as f:
         f.write(png)
-    os.replace(tmp, path)
+    swap(tmp, path)
 
 
 def find_channel(layers, *suffixes):
@@ -2207,6 +2229,8 @@ def setup_engine():
                 pass
         sc.render.use_persistent_data = True
         dev = _cycles_device(JOB.get("device", "auto"))
+        if DENOISE_OK and cy.device == "GPU":
+            _denoise_on_gpu(cy)
         STATUS.set(device=dev)
     else:
         ee = sc.eevee
@@ -2292,6 +2316,22 @@ def _has_denoiser():
         return bool(getattr(_cycles, "with_openimagedenoise", True))
     except Exception:
         return True
+
+
+def _denoise_on_gpu(cy, quick=False):
+    """The denoiser on the graphics card too: on the processor (as Blender
+    leaves it) it takes seconds on a large picture, and holds up every step of
+    the live view. `quick`: speed before the last bit of detail."""
+    try:
+        cy.denoising_use_gpu = True
+    except Exception:
+        pass
+    if quick:
+        for attr, val in (("denoising_quality", "FAST"), ("denoising_prefilter", "FAST")):
+            try:
+                setattr(cy, attr, val)
+            except Exception:
+                pass
 
 
 def _cycles_device(want):
@@ -2419,7 +2459,7 @@ def render_layers(name, keep=""):
     layers = read_exr(path)
     try:
         if keep:
-            os.replace(path, keep)
+            swap(path, keep)
         else:
             os.remove(path)
     except OSError:
@@ -2739,6 +2779,8 @@ def do_still(r, idx):
 # The live view: quick at first, finer while the view stays put. Each step
 # is (size as a share of the view, seconds Cycles may take / Eevee samples).
 LIVE_STEPS = ((0.3, 0.5, 4), (0.5, 1.5, 8), (1.0, 3.0, 16), (1.0, 7.0, 48))
+# With a graphics card: sharp at once, and clean a moment later.
+LIVE_STEPS_GPU = ((0.5, 0.2, 4), (1.0, 0.5, 8), (1.0, 1.5, 24), (1.0, 6.0, 64))
 
 
 def do_live(r, idx):
@@ -2750,7 +2792,10 @@ def do_live(r, idx):
     a new view starts at once."""
     sc = bpy.context.scene
     ask = os.path.join(JOB_DIR, "live.json")
-    steps = [tuple(s) for s in r.get("steps", LIVE_STEPS)]
+    on_gpu = ENGINE != "cycles" or sc.cycles.device == "GPU"
+    if ENGINE == "cycles" and on_gpu:
+        _denoise_on_gpu(sc.cycles, quick=True)
+    steps = [tuple(s) for s in r.get("steps", LIVE_STEPS_GPU if on_gpu and r.get("fast", True) else LIVE_STEPS)]
     seen = None
     step = 0
     quiet = 0
@@ -2797,12 +2842,12 @@ def do_live(r, idx):
         post.update(want.get("post", {}))
         img = finish(layers, cam, post, SCENE.get("fog"))
         tmp = os.path.join(JOB_DIR, "live_tmp.png")
-        write_png(tmp, img)
-        os.replace(tmp, os.path.join(JOB_DIR, "live.png"))
+        write_png(tmp, img, level=1)
+        swap(tmp, os.path.join(JOB_DIR, "live.png"))
         meta = os.path.join(JOB_DIR, "live_out.tmp")
         with open(meta, "w", encoding="utf-8") as f:
             json.dump({"seq": seq, "step": step, "steps": len(steps), "size": [w, h], "seconds": round(time.time() - t0, 2)}, f)
-        os.replace(meta, os.path.join(JOB_DIR, "live_out.json"))
+        swap(meta, os.path.join(JOB_DIR, "live_out.json"))
         step += 1
         STATUS.set(message="Live view: step %d of %d" % (step, len(steps)), progress=step / float(len(steps)))
 
@@ -3059,13 +3104,13 @@ def write_mix(layers, cam, post, fog, base):
         path = "%s_mix%s.npz" % (base, suffix)
         with open(path + ".part", "wb") as f:
             np.savez_compressed(f, **data)
-        os.replace(path + ".part", path)
+        swap(path + ".part", path)
         STATUS.output(path)
     # What the mixer's window needs to know, readable without numpy.
     info = "%s_mix.json" % base
     with open(info + ".part", "w", encoding="utf-8") as f:
         json.dump({"groups": [n for n, _ in groups], "size": [w, h]}, f)
-    os.replace(info + ".part", info)
+    swap(info + ".part", info)
     STATUS.output(info)
     log("light mix: %d groups (%s)" % (len(groups), ", ".join(n for n, _ in groups)))
 
