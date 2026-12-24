@@ -259,6 +259,32 @@ static func apply(key: String, v: Variant, undoable := true) -> void:
 		keep_bounce()
 
 
+## Sets several creative values at once, as one undo step: {"time_of_day": 17.0, "sky": "Hazy", …}.
+## `also` is anything else that belongs to the same step, as [object, property, value].
+static func apply_many(values: Dictionary, action: String, also: Array = []) -> void:
+	if not is_set_up():
+		return
+	var light := sun()
+	var env: Environment = world().environment
+	var changes: Array = also.duplicate()
+	var sky_values := {}
+	for k in ["time_of_day", "heading", "sun_strength", "sky", "real_sun", "latitude", "longitude", "utc_offset", "day_of_year", "cloudiness",
+			"volumetric_clouds"]:
+		sky_values[k] = values.get(k, value(k))
+	changes.append_array(_sun_and_sky(light, env, sky_values, true))
+	for key in values:
+		changes.append([_holder(key), "metadata/gn_" + key, values[key]])
+		match key:
+			"exposure":
+				changes.append([env, "tonemap_exposure", pow(2.0, float(values[key]))])
+			"fog":
+				changes.append([env, "fog_enabled", float(values[key]) > 0.0])
+				changes.append([env, "fog_density", 0.004 * float(values[key])])
+			"ambient":
+				changes.append([env, "ambient_light_energy", float(values[key])])
+	GnScene.set_props(action, changes)
+
+
 # Bounced light in the view: the sun's and the sky's light reaches a surface
 # only where it really can, and goes on from surface to surface. Out of doors
 # the difference is small; in a room it is everything: without it the whole

@@ -65,7 +65,7 @@ var _volume: HSlider
 
 func _init() -> void:
 	name = "Web"
-	GnUi.note(self, "A walkthrough anyone can open from a link: in a browser on a computer or a phone, and in VR in a headset's own browser. Visitors walk where they like.")
+	GnUi.note(self, "People walk where they like: on a computer, a phone, or in a headset's own browser.")
 	_title = _line("Title", "The project's name", func(t): GnWebWalk.set_setting("title", t))
 	_subtitle = _line("Under it", "A line under the title", func(t): GnWebWalk.set_setting("subtitle", t))
 	_light = GnUi.option(self, "Light", GnWebWalk.QUALITY_LABELS, func(t):
@@ -73,17 +73,6 @@ func _init() -> void:
 		_light_words())
 	_light.tooltip_text = "As it is: the sun and the brightest lamps light the scene as the visitor walks. Quick to write; flat indoors, and heavy for a headset.\nBaked: Cycles works out once how light falls and bounces, and the walkthrough keeps it as pictures. This is what makes it look real, and what a headset can draw smoothly."
 	_light_note = GnUi.note(self, "")
-	_pictures = GnUi.option(self, "Pictures", PICTURES.keys(), func(t): GnWebWalk.set_setting("max_px", int(PICTURES.get(t, 2048))))
-	_pictures.tooltip_text = "The longest side of a material's picture. Smaller pictures load faster and suit phones and headsets."
-	_start = GnUi.option(self, "Start at", [FIRST_VIEW], func(t): GnWebWalk.set_setting("start_view", "" if t == FIRST_VIEW else t))
-	_plan = _tick("A plan in the corner", "A small plan from above that shows where the visitor is; a click on it goes there", "minimap")
-	_measure = _tick("Measuring", "Visitors can measure between two points", "measure")
-	_vr = _tick("VR button", "Shown in a headset's browser, and wherever a headset is connected", "vr")
-	_eye = _tick("The eye adjusts to the light", "As a camera left on automatic: the picture brightens on stepping into a room and is held back in full sun, within limits round the exposure set under Environment", "auto_exposure")
-	_tour = _tick("Start with the tour", "The walkthrough goes from camera to camera by itself until the visitor does something", "auto_tour")
-	_idle = GnUi.slider(self, "Tour when left alone", 0.0, 180.0, 5.0, func(v): if not _filling: GnWebWalk.set_setting("idle_tour_s", v),
-		func(v): return "never" if v < 1.0 else "after %d s" % int(v))
-	_idle.tooltip_text = "For a screen in a gallery: after this many seconds without a touch, the tour starts by itself. 0: never."
 	_write = GnUi.primary(self, "Write the web walkthrough", _export, "globe")
 	_stop = GnUi.button(self, "Stop baking", func(): GnPhotoreal.stop(), "stop")
 	_stop.visible = false
@@ -96,12 +85,25 @@ func _init() -> void:
 	_where.mouse_filter = Control.MOUSE_FILTER_PASS
 	_folder = GnUi.button(self, "Show its folder", func(): OS.shell_show_in_file_manager(_dir()), "folder_open")
 
-	GnUi.heading(self, "Hotspots")
-	GnUi.note(self, "A point a visitor can open: a note, a picture, a film, a link, or a jump to a camera.")
-	GnUi.button(self, "Add a hotspot in front of the view", _add_spot, "plus")
-	_spot_note = GnUi.note(self, "")
+	var options := GnUi.section(self, "What visitors can use", "The plan, measuring, VR, the tour, and how it starts")
+	_pictures = GnUi.option(options, "Pictures", PICTURES.keys(), func(t): GnWebWalk.set_setting("max_px", int(PICTURES.get(t, 2048))))
+	_pictures.tooltip_text = "The longest side of a material's picture. Smaller pictures load faster and suit phones and headsets."
+	_start = GnUi.option(options, "Start at", [FIRST_VIEW], func(t): GnWebWalk.set_setting("start_view", "" if t == FIRST_VIEW else t))
+	_plan = _tick("A plan in the corner", "A small plan from above that shows where the visitor is; a click on it goes there", "minimap", options)
+	_measure = _tick("Measuring", "Visitors can measure between two points", "measure", options)
+	_vr = _tick("VR button", "Shown in a headset's browser, and wherever a headset is connected", "vr", options)
+	_eye = _tick("The eye adjusts to the light", "As a camera left on automatic: the picture brightens on stepping into a room and is held back in full sun, within limits round the exposure set under Environment", "auto_exposure", options)
+	_tour = _tick("Start with the tour", "The walkthrough goes from camera to camera by itself until the visitor does something", "auto_tour", options)
+	_idle = GnUi.slider(options, "Tour when left alone", 0.0, 180.0, 5.0, func(v): if not _filling: GnWebWalk.set_setting("idle_tour_s", v),
+		func(v): return "never" if v < 1.0 else "after %d s" % int(v))
+	_idle.tooltip_text = "For a screen in a gallery: after this many seconds without a touch, the tour starts by itself. 0: never."
+
+	var spots := GnUi.section(self, "Hotspots", "Points a visitor can open: a note, a picture, a film, a link")
+	GnUi.note(spots, "A point a visitor can open: a note, a picture, a film, a link, or a jump to a camera.")
+	GnUi.button(spots, "Add a hotspot in front of the view", _add_spot, "plus")
+	_spot_note = GnUi.note(spots, "")
 	_spot_box = VBoxContainer.new()
-	add_child(_spot_box)
+	spots.add_child(_spot_box)
 	_spot_title = _line("Title", "", func(t): _set_spot("title", t), _spot_box)
 	var text_label := Label.new()
 	text_label.text = "What it says"
@@ -122,34 +124,34 @@ func _init() -> void:
 	_spot_view = GnUi.option(_spot_box, "Goes to", ["Nowhere"], func(t): _set_spot("view", "" if t == "Nowhere" else t))
 	_spot_view.tooltip_text = "A hotspot with only this set takes the visitor to that camera at once: a way through a door, up a stair"
 
-	GnUi.heading(self, "Materials to choose from")
-	GnUi.note(self, "Let visitors try finishes. Select a thing, give its surface a material on the Materials page, and keep it here; do the same for each finish. What the surface wears when you write the walkthrough is the one it starts with.")
+	var picks := GnUi.section(self, "Materials to choose from", "Finishes a visitor can try")
+	GnUi.note(picks, "Let visitors try finishes. Select a thing, give its surface a material on the Materials page, and keep it here; do the same for each finish. What the surface wears when you write the walkthrough is the one it starts with.")
 	_choice_box = VBoxContainer.new()
-	add_child(_choice_box)
+	picks.add_child(_choice_box)
 	_choice_surface = GnUi.option(_choice_box, "Surface", [], func(_t): _fill_choices())
 	GnUi.button(_choice_box, "Keep its material as a choice", _keep_choice, "plus")
-	_choice_note = GnUi.note(self, "")
+	_choice_note = GnUi.note(picks, "")
 	_choice_list = VBoxContainer.new()
-	add_child(_choice_list)
+	picks.add_child(_choice_list)
 
-	GnUi.heading(self, "Alternatives")
-	GnUi.note(self, "Things of which a visitor shows one at a time: two sofas, a wall with and without a window. Select them all, name the set, and make them alternatives.")
-	_alt_name = _line("Set", "Sofa", func(_t): pass)
+	var alts := GnUi.section(self, "Alternatives", "Things shown one at a time: two sofas, a wall with and without a window")
+	GnUi.note(alts, "Things of which a visitor shows one at a time: two sofas, a wall with and without a window. Select them all, name the set, and make them alternatives.")
+	_alt_name = _line("Set", "Sofa", func(_t): pass, alts)
 	var alt_row := GnUi.row(self)
 	GnUi.button(alt_row, "Make alternatives", _make_alternatives, "layers")
 	GnUi.button(alt_row, "Undo that", func(): GnWebSpots.set_switch(GnHost.selected_nodes(), ""); refresh())
-	GnUi.button(self, "Show the selected one", _show_alternative, "eye")
-	_alt_note = GnUi.note(self, "")
+	GnUi.button(alts, "Show the selected one", _show_alternative, "eye")
+	_alt_note = GnUi.note(alts, "")
 
-	GnUi.heading(self, "Sound")
+	var music := GnUi.section(self, "Sound", "Music, or the sound of the room")
 	var s_row := GnUi.row(self)
 	GnUi.button(s_row, "Music or room sound…", func(): _pick_media("sound"), "music")
 	GnUi.button(s_row, "None", func(): GnWebSpots.set_sound("", 0.5); refresh())
-	_volume = GnUi.slider(self, "Loudness", 0.0, 1.0, 0.05, func(v):
+	_volume = GnUi.slider(music, "Loudness", 0.0, 1.0, 0.05, func(v):
 		var s: Dictionary = GnWebSpots.sound()
 		if not _filling and str(s.file) != "":
 			GnWebSpots.set_sound(str(s.file), v), func(v): return "%d%%" % int(round(v * 100.0)))
-	_sound_note = GnUi.note(self, "")
+	_sound_note = GnUi.note(music, "")
 
 
 func _line(label: String, hint: String, changed: Callable, into: Control = null) -> LineEdit:
@@ -169,12 +171,12 @@ func _line(label: String, hint: String, changed: Callable, into: Control = null)
 	return e
 
 
-func _tick(text: String, tip: String, key: String) -> CheckBox:
+func _tick(text: String, tip: String, key: String, into: Control) -> CheckBox:
 	var c := CheckBox.new()
 	c.text = text
 	c.tooltip_text = tip
 	c.toggled.connect(func(on): if not _filling: GnWebWalk.set_setting(key, on))
-	add_child(c)
+	into.add_child(c)
 	return c
 
 

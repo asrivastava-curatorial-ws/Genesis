@@ -16,6 +16,7 @@ var _hint: Label
 var _body: VBoxContainer
 var _preview: ShotPreview
 var _looks: ItemList
+var _looks_head: Label
 var _controls := {}
 var _two_point: CheckBox
 var _clay: CheckBox
@@ -29,14 +30,14 @@ var _all_looks := {}
 
 func _init() -> void:
 	name = "Look"
-	_camera = GnUi.option(self, "Camera", [], func(_t): refresh())
-	_hint = GnUi.note(self, "Save a view on the Cameras section first; the look belongs to a camera.")
+	_camera = GnUi.option(self, "View", [], func(_t): refresh())
+	_hint = GnUi.note(self, "Save a view first: a style belongs to a view.")
 	_body = VBoxContainer.new()
 	add_child(_body)
 	_preview = ShotPreview.new()
 	_body.add_child(_preview)
 
-	GnUi.heading(_body, "Looks")
+	_looks_head = GnUi.heading(_body, "Styles")
 	_looks = ItemList.new()
 	_looks.custom_minimum_size.y = 120
 	_looks.max_columns = 2
@@ -44,47 +45,47 @@ func _init() -> void:
 	_looks.item_clicked.connect(func(i, _p, _b): _apply_look(_looks.get_item_text(i)))
 	_body.add_child(_looks)
 
-	GnUi.heading(_body, "Light")
-	_add("exposure", "Exposure", -2.0, 2.0, 0.05, func(v): return "%+.1f EV" % v)
-	_add("contrast", "Contrast", 0.5, 1.6, 0.01, _pct)
-	_add("saturation", "Colour", 0.0, 1.8, 0.01, _pct)
-	_add("warmth", "Warmth", -1.0, 1.0, 0.01, func(v): return "cooler" if v < -0.05 else ("warmer" if v > 0.05 else "neutral"))
-	GnUi.heading(_body, "Lens")
+	var light := GnUi.section(_body, "Light and colour", "Exposure, contrast, colour", true)
+	_add("exposure", "Exposure", -2.0, 2.0, 0.05, func(v): return "%+.1f EV" % v, light)
+	_add("contrast", "Contrast", 0.5, 1.6, 0.01, _pct, light)
+	_add("saturation", "Colour", 0.0, 1.8, 0.01, _pct, light)
+	_add("warmth", "Warmth", -1.0, 1.0, 0.01, func(v): return "cooler" if v < -0.05 else ("warmer" if v > 0.05 else "neutral"), light)
+	var lens := GnUi.section(_body, "Lens", "Straight verticals, blur, vignette, flare")
 	_two_point = CheckBox.new()
 	_two_point.text = "2-point perspective"
 	_two_point.tooltip_text = "Keeps vertical lines vertical, as an architectural photographer's shift lens does"
 	_two_point.toggled.connect(func(on): _set_look("two_point", on))
-	_body.add_child(_two_point)
-	_add("dof", "Depth of field", 0.0, 1.0, 0.01, func(v): return "off" if v <= 0.0 else _pct(v))
-	_add("focus", "Focus distance", 0.0, 100.0, 0.5, func(v): return "auto" if v <= 0.0 else "%.1f m" % v)
-	_add("vignette", "Vignette", 0.0, 1.0, 0.01, _pct)
-	_add("aberration", "Lens fringing", 0.0, 1.0, 0.01, _pct)
-	_add("bloom", "Bloom", 0.0, 1.0, 0.01, _pct)
-	_add("flare", "Lens flare", 0.0, 1.0, 0.01, _pct)
-	GnUi.heading(_body, "Colour")
-	_add("selective", "Keep one colour", 0.0, 1.0, 0.01, func(v): return "off" if v <= 0.0 else _pct(v))
-	_add("keep_hue", "Colour kept", 0.0, 1.0, 0.01, func(v): return "■ %d°" % int(v * 360))
-	GnUi.heading(_body, "Finish")
-	_add("sharpen", "Sharpen", 0.0, 1.0, 0.01, _pct)
-	_add("grain", "Film grain", 0.0, 1.0, 0.01, _pct)
-	GnUi.heading(_body, "Style")
-	_add("sketch", "Pencil sketch", 0.0, 1.0, 0.01, _pct)
-	_add("watercolour", "Watercolour", 0.0, 1.0, 0.01, _pct)
-	_add("painting", "Painting", 0.0, 1.0, 0.01, _pct)
-	_add("outlines", "Outlines", 0.0, 1.0, 0.01, _pct)
-	_add("manga", "Manga", 0.0, 1.0, 0.01, _pct)
+	lens.add_child(_two_point)
+	_add("dof", "Depth of field", 0.0, 1.0, 0.01, func(v): return "off" if v <= 0.0 else _pct(v), lens)
+	_add("focus", "Focus distance", 0.0, 100.0, 0.5, func(v): return "auto" if v <= 0.0 else "%.1f m" % v, lens)
+	_add("vignette", "Vignette", 0.0, 1.0, 0.01, _pct, lens)
+	_add("aberration", "Lens fringing", 0.0, 1.0, 0.01, _pct, lens)
+	_add("bloom", "Bloom", 0.0, 1.0, 0.01, _pct, lens)
+	_add("flare", "Lens flare", 0.0, 1.0, 0.01, _pct, lens)
+	var one := GnUi.section(_body, "One colour", "Everything grey but one colour")
+	_add("selective", "Keep one colour", 0.0, 1.0, 0.01, func(v): return "off" if v <= 0.0 else _pct(v), one)
+	_add("keep_hue", "Colour kept", 0.0, 1.0, 0.01, func(v): return "■ %d°" % int(v * 360), one)
+	var finish := GnUi.section(_body, "Sharpness and grain", "Sharpness and grain")
+	_add("sharpen", "Sharpen", 0.0, 1.0, 0.01, _pct, finish)
+	_add("grain", "Film grain", 0.0, 1.0, 0.01, _pct, finish)
+	var art := GnUi.section(_body, "Drawn and painted", "Sketch, watercolour, painting, outlines, clay")
+	_add("sketch", "Pencil sketch", 0.0, 1.0, 0.01, _pct, art)
+	_add("watercolour", "Watercolour", 0.0, 1.0, 0.01, _pct, art)
+	_add("painting", "Painting", 0.0, 1.0, 0.01, _pct, art)
+	_add("outlines", "Outlines", 0.0, 1.0, 0.01, _pct, art)
+	_add("manga", "Manga", 0.0, 1.0, 0.01, _pct, art)
 	_clay = CheckBox.new()
 	_clay.text = "Clay model (all white)"
 	_clay.tooltip_text = "Every surface plain white matte, to show the form"
 	_clay.toggled.connect(func(on): _set_look("clay", on))
-	_body.add_child(_clay)
-	GnUi.heading(_body, "Title")
+	art.add_child(_clay)
+	var words := GnUi.section(_body, "Title", "Words on the picture")
 	_title = LineEdit.new()
 	_title.placeholder_text = "Text on the image, e.g. the project name"
 	_title.text_submitted.connect(func(t): _set_look("title", t))
 	_title.focus_exited.connect(func(): _set_look("title", _title.text))
-	_body.add_child(_title)
-	GnUi.heading(_body, "Logo or image")
+	words.add_child(_title)
+	var logo := GnUi.section(_body, "Logo", "A logo in a corner")
 	var lrow := HBoxContainer.new()
 	_logo_label = Label.new()
 	_logo_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -92,23 +93,23 @@ func _init() -> void:
 	lrow.add_child(_logo_label)
 	GnUi.button(lrow, "Choose…", _choose_logo, "folder_open")
 	GnUi.button(lrow, "Clear", func(): _set_look("logo", ""))
-	_body.add_child(lrow)
-	_logo_corner = GnUi.option(_body, "Corner", GnLook.CORNERS, func(t): _set_look("logo_corner", t))
-	_add("logo_size", "Logo size", 0.03, 0.4, 0.01, _pct)
-	_add("logo_opacity", "Logo opacity", 0.1, 1.0, 0.05, _pct)
+	logo.add_child(lrow)
+	_logo_corner = GnUi.option(logo, "Corner", GnLook.CORNERS, func(t): _set_look("logo_corner", t))
+	_add("logo_size", "Logo size", 0.03, 0.4, 0.01, _pct, logo)
+	_add("logo_opacity", "Logo opacity", 0.1, 1.0, 0.05, _pct, logo)
 
-	GnUi.heading(_body, "Save this look")
+	var keep := GnUi.section(_body, "Keep this style", "Use it on other views")
 	var row := HBoxContainer.new()
 	_save_name = LineEdit.new()
 	_save_name.placeholder_text = "Name"
 	_save_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(_save_name)
 	GnUi.button(row, "Save", _save_look, "save")
-	_body.add_child(row)
+	keep.add_child(row)
 
 
-func _add(key: String, label: String, lo: float, hi: float, step: float, fmt: Callable) -> void:
-	_controls[key] = GnUi.slider(_body, label, lo, hi, step, func(v): _set_look(key, v), fmt)
+func _add(key: String, label: String, lo: float, hi: float, step: float, fmt: Callable, into: Control = null) -> void:
+	_controls[key] = GnUi.slider(into if into else _body, label, lo, hi, step, func(v): _set_look(key, v), fmt)
 
 
 func refresh() -> void:
@@ -172,6 +173,22 @@ func _choose_logo() -> void:
 			_set_look("logo", dest))
 		add_child(_logo_dialog)
 	GnUi.pick(_logo_dialog)
+
+
+## The styles are in the tray under the 3D view (the program), so not here too.
+func leave_to_tray() -> void:
+	_looks.visible = false
+	_looks_head.visible = false
+
+
+## The view whose style this page changes.
+func camera() -> Camera3D:
+	return _cam()
+
+
+## Puts a style on the view, by its name.
+func apply_named(look_name: String) -> void:
+	_apply_look(look_name)
 
 
 func _apply_look(look_name: String) -> void:

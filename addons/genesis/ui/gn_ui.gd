@@ -9,8 +9,14 @@ extends RefCounted
 const GnIcons := preload("res://addons/genesis/ui/gn_icons.gd")
 const GnHost := preload("res://addons/genesis/core/gn_host.gd")
 
+## Every setting laid open at once (Preferences > Show every setting), rather
+## than the less used ones folded away under their names.
+static var show_everything := false
+## Sections the user has opened or folded stay so from page to page: {name: folded}.
+static var _folds := {}
 
-## A section of a page: a little space, then its name in small capitals.
+
+## A section of a page: a little space, then its name.
 static func heading(parent: Control, text: String) -> Label:
 	if parent.get_child_count() > 0:
 		var gap := Control.new()
@@ -18,16 +24,53 @@ static func heading(parent: Control, text: String) -> Label:
 		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		parent.add_child(gap)
 	var l := Label.new()
-	l.text = text.to_upper()
+	l.text = text
 	l.theme_type_variation = &"SectionLabel"
 	parent.add_child(l)
 	return l
 
 
-## Words that explain; quieter than the controls.
+## A section that folds away: what most people need seldom, one click off.
+## Returns the box to put its controls in. `tip` says what is inside.
+static func section(parent: Control, text: String, tip := "", open := false) -> VBoxContainer:
+	var fold := FoldableContainer.new()
+	fold.name = text.validate_node_name()
+	fold.title = text
+	fold.tooltip_text = tip
+	fold.folded = bool(_folds.get(text, not open)) and not show_everything
+	fold.set_meta(&"folded_at_first", not open)
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fold.add_child(box)
+	fold.folding_changed.connect(func(is_folded: bool): _folds[text] = is_folded)
+	parent.add_child(fold)
+	return box
+
+
+## Opens or folds every section under `node` as Preferences > Show every setting says.
+static func apply_folds(node: Node) -> void:
+	for f in node.find_children("*", "FoldableContainer", true, false):
+		if f.has_meta(&"folded_at_first"):
+			(f as FoldableContainer).folded = false if show_everything else bool(_folds.get(f.title, f.get_meta(&"folded_at_first")))
+
+
+## Opens the section that `node` is in, when it is in one (the search and the guide point into pages).
+static func unfold_to(node: Node) -> void:
+	var n := node
+	while n:
+		if n is FoldableContainer:
+			(n as FoldableContainer).folded = false
+		n = n.get_parent()
+
+
+## Words that explain; quieter than the controls. One made empty is a line for
+## messages: it takes no room while it has nothing to say (GnPanel sees to it).
 static func note(parent: Control, text: String) -> Label:
 	var l := Label.new()
 	l.text = text
+	if text == "":
+		l.set_meta(&"message", true)
+		l.visible = false
 	l.theme_type_variation = &"NoteLabel"
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size.x = 200
@@ -61,6 +104,7 @@ static func button(parent: Control, text: String, pressed: Callable, icon_name :
 static func primary(parent: Control, text: String, pressed: Callable, icon_name := "") -> Button:
 	var b := button(parent, text, pressed, icon_name)
 	b.theme_type_variation = &"PrimaryButton"
+	b.custom_minimum_size.y = 40
 	return b
 
 

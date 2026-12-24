@@ -10,6 +10,7 @@ extends HBoxContainer
 signal path_changed(path: String)
 
 const GnHost := preload("res://addons/genesis/core/gn_host.gd")
+const P := preload("res://addons/genesis/ui/gn_palette.gd")
 const GnIcons := preload("res://addons/genesis/ui/gn_icons.gd")
 const GnUi := preload("res://addons/genesis/ui/gn_ui.gd")
 
@@ -144,6 +145,6 @@ func _check() -> void:
 		return
 	var there := path != "" and (DirAccess.dir_exists_absolute(path) if folder else FileAccess.file_exists(path))
 	var missing := path != "" and not there and must_exist
-	edit.right_icon = GnIcons.tinted("warning", 14, Color("#d29922")) if missing else null
+	edit.right_icon = GnIcons.tinted("warning", 14, P.WARN) if missing else null
 	edit.tooltip_text = ("Nothing is at %s" % path) if missing else path
 	_reveal.disabled = not there

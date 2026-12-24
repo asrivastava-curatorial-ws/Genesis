@@ -23,20 +23,21 @@ func select(node: Node) -> void:
 	inspect_requested.emit(node)
 
 
-## Settings that outlive the session: Blender's place, and the folders files
-## were last picked from ("files/last/<kind>").
+## Settings that outlive the session: the ones the program's settings know
+## (Blender's place, the renderer and its quality, the folder each kind of
+## file was picked from last...). Anything else is forgotten when it closes.
 static func _kept(key: String) -> bool:
-	return key == "blender_path" or key.begins_with("files/")
+	return App.settings != null and App.settings.knows(key)
 
 
 func get_setting(key: String, default: Variant = "") -> Variant:
-	if _kept(key) and App.settings:
+	if _kept(key):
 		return App.settings.get_value(key, default)
 	return super(key, default)
 
 
 func set_setting(key: String, value: Variant) -> void:
-	if _kept(key) and App.settings:
+	if _kept(key):
 		App.settings.set_value(key, value)
 		App.settings.save()
 	else:
@@ -122,6 +123,10 @@ func model_preview(path: String, size: int) -> Texture2D:
 	if not is_instance_valid(studio):
 		return null
 	return await studio.model(path, size)
+
+
+func notice(text: String) -> void:
+	App.notify.info(text)
 
 
 func dialog_parent() -> Node:

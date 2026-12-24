@@ -3,6 +3,7 @@ extends AcceptDialog
 # Tools > Dependencies: which free outside programs are here, and how to get
 # the ones that are not. Blender's place can be set by hand.
 
+const P := preload("res://addons/genesis/ui/gn_palette.gd")
 const App := preload("res://app/core/app.gd")
 const Dependencies := preload("res://app/runtime/dependencies.gd")
 const GnIcons := preload("res://addons/genesis/ui/gn_icons.gd")
@@ -77,7 +78,7 @@ func refresh() -> void:
 		card.add_child(line)
 		var mark := TextureRect.new()
 		mark.texture = GnIcons.get_icon("success" if r.found else "warning", 18)
-		mark.modulate = Color("#3fb950") if r.found else Color("#d29922")
+		mark.modulate = P.GOOD if r.found else P.WARN
 		mark.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 		mark.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		mark.custom_minimum_size = Vector2(18, 20)

@@ -11,14 +11,12 @@ const GnIcons := preload("res://addons/genesis/ui/gn_icons.gd")
 const Picker := preload("res://app/runtime/picker.gd")
 const EditOps := preload("res://app/runtime/edit_ops.gd")
 const NodeKinds := preload("res://app/ui/node_kinds.gd")
+const P := preload("res://addons/genesis/ui/gn_palette.gd")
 
 const COL_NAME := 0
 ## The buttons at the end of each row: show or hide, lock or unlock.
 const BUTTON_SHOW := 0
 const BUTTON_LOCK := 1
-const ON := Color("#e6edf3")
-const QUIET := Color("#7d8590")
-const FAINT := Color("#6e768155")
 
 var tree: Tree
 var _search: LineEdit
@@ -39,25 +37,21 @@ func _init() -> void:
 	var top := HBoxContainer.new()
 	header.add_child(top)
 	var title := Label.new()
-	title.text = "SCENE"
-	title.theme_type_variation = &"PageTitle"
+	title.text = "In the scene"
+	title.theme_type_variation = &"SectionLabel"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(title)
 	_count = Label.new()
 	_count.theme_type_variation = &"StatusLabel"
 	top.add_child(_count)
 	var search_box := MarginContainer.new()
-	for side in ["left", "right", "top", "bottom"]:
-		search_box.add_theme_constant_override("margin_" + side, 8 if side != "top" else 8)
-	search_box.add_theme_constant_override("margin_bottom", 6)
-	var bg := PanelContainer.new()
-	bg.theme_type_variation = &"SideBar"
-	bg.add_child(search_box)
-	add_child(bg)
+	for side in [["left", 12], ["right", 12], ["top", 0], ["bottom", 8]]:
+		search_box.add_theme_constant_override("margin_" + side[0], side[1])
+	add_child(search_box)
 	_search = LineEdit.new()
 	_search.placeholder_text = "Search by name"
 	_search.clear_button_enabled = true
-	_search.right_icon = GnIcons.tinted("search", 14, QUIET)
+	_search.right_icon = GnIcons.tinted("search", 14, P.DIM)
 	_search.text_changed.connect(_on_search)
 	search_box.add_child(_search)
 	tree = Tree.new()
@@ -75,7 +69,12 @@ func _init() -> void:
 	tree.item_activated.connect(_on_activated)
 	tree.button_clicked.connect(_on_button)
 	tree.set_drag_forwarding(_get_drag, _can_drop, _drop)
-	add_child(tree)
+	var room := MarginContainer.new()
+	for side in [["left", 6], ["right", 6], ["bottom", 6]]:
+		room.add_theme_constant_override("margin_" + side[0], side[1])
+	room.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	room.add_child(tree)
+	add_child(room)
 	_menu = PopupMenu.new()
 	for entry in [["Rename", 0], ["Duplicate", 1], ["Delete", 2], ["", -1], ["Group", 3], ["Ungroup", 4],
 			["", -1], ["Show / Hide", 5], ["Lock / Unlock", 6], ["", -1], ["Frame in the view", 7]]:
@@ -145,7 +144,7 @@ func _add(node: Node, parent_item: TreeItem, root: Node, filter: String) -> bool
 	var about := NodeKinds.describe(node)
 	item.set_text(COL_NAME, str(node.name))
 	item.set_icon(COL_NAME, GnIcons.get_icon(about.icon, 16))
-	item.set_icon_modulate(COL_NAME, QUIET)
+	item.set_icon_modulate(COL_NAME, P.of_kind(about.icon))
 	item.set_tooltip_text(COL_NAME, "%s  ·  %s" % [node.name, about.kind])
 	item.set_metadata(COL_NAME, node.get_instance_id())
 	item.set_editable(COL_NAME, false)
@@ -168,7 +167,7 @@ func _add(node: Node, parent_item: TreeItem, root: Node, filter: String) -> bool
 		item.free()
 		return false
 	if not matches:
-		item.set_custom_color(COL_NAME, Color(1, 1, 1, 0.45))
+		item.set_custom_color(COL_NAME, P.OFF)
 	return true
 
 
@@ -180,15 +179,15 @@ func _show_state(item: TreeItem, node: Node) -> void:
 	var show_index := item.get_button_by_id(COL_NAME, BUTTON_SHOW)
 	if show_index >= 0:
 		item.set_button(COL_NAME, show_index, GnIcons.get_icon("eye" if shown else "eye_off", 16))
-		item.set_button_color(COL_NAME, show_index, QUIET if shown else ON)
+		item.set_button_color(COL_NAME, show_index, P.OFF if shown else P.BRAND_TEXT)
 		item.set_button_tooltip_text(COL_NAME, show_index, "Hide" if shown else "Show")
 	if lock_index >= 0:
 		item.set_button(COL_NAME, lock_index, GnIcons.get_icon("lock" if locked else "unlock", 16))
-		item.set_button_color(COL_NAME, lock_index, ON if locked else FAINT)
+		item.set_button_color(COL_NAME, lock_index, P.BRAND_TEXT if locked else Color(P.OFF, 0.45))
 		item.set_button_tooltip_text(COL_NAME, lock_index, "Unlock" if locked else "Lock: cannot be picked in the 3D view")
 	item.set_metadata(0, node.get_instance_id())
 	if not shown:
-		item.set_custom_color(COL_NAME, Color("#6e7681"))
+		item.set_custom_color(COL_NAME, P.OFF)
 	else:
 		item.clear_custom_color(COL_NAME)
 

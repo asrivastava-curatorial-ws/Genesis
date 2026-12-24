@@ -53,7 +53,8 @@ static func selectable_of(hit: Node, root: Node) -> Node:
 
 
 ## {"node": the object, "position": the world point hit, "distance": metres from
-## the camera}, or {} when nothing is under `screen`.
+## the camera, "shape": the mesh that was hit, "surface": which of its surfaces
+## (-1 when that cannot be told)}, or {} when nothing is under `screen`.
 static func pick(camera: Camera3D, screen: Vector2, root: Node) -> Dictionary:
 	if root == null or camera == null:
 		return {}
@@ -74,6 +75,7 @@ static func pick(camera: Camera3D, screen: Vector2, root: Node) -> Dictionary:
 		if into.is_empty() or d < into.distance:
 			into.node = gi
 			into.distance = d
+			into.face = _last_face
 	for n in root.find_children("*", "Node3D", true, false):
 		if not (n is Camera3D or n is Light3D or _is_empty_group(n)):
 			continue
@@ -86,13 +88,45 @@ static func pick(camera: Camera3D, screen: Vector2, root: Node) -> Dictionary:
 		if best.is_empty() or d < best.distance:
 			best.node = n3
 			best.distance = d
+			best.face = -1
 	var chosen := best if not best.is_empty() else ground
 	if chosen.is_empty():
 		return {}
 	var obj := selectable_of(chosen.node, root)
 	if obj == null:
 		return {}
-	return {"node": obj, "position": from + dir * chosen.distance, "distance": chosen.distance}
+	var shape: Node = chosen.node
+	return {"node": obj, "position": from + dir * chosen.distance, "distance": chosen.distance, "shape": shape,
+		"surface": surface_of_face((shape as MeshInstance3D).mesh, chosen.face) if shape is MeshInstance3D else -1}
+
+
+## Which surface of `mesh` the triangle numbered `face` belongs to (its
+## triangles are numbered through all its surfaces, one after another), or -1.
+static func surface_of_face(mesh: Mesh, face: int) -> int:
+	if mesh == null or face < 0:
+		return -1
+	var before := 0
+	for i in mesh.get_surface_count():
+		var count := 0
+		if mesh is ArrayMesh:
+			if (mesh as ArrayMesh).surface_get_primitive_type(i) != Mesh.PRIMITIVE_TRIANGLES:
+				continue
+			count = (mesh as ArrayMesh).surface_get_array_index_len(i)
+			if count == 0:
+				count = (mesh as ArrayMesh).surface_get_array_len(i)
+		else:
+			var arrays := mesh.surface_get_arrays(i)
+			var index: Variant = arrays[Mesh.ARRAY_INDEX]
+			count = (index as PackedInt32Array).size() if index != null and not (index as PackedInt32Array).is_empty() \
+				else (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		if face < before + count / 3:
+			return i
+		before += count / 3
+	return -1
+
+
+## The triangle the last _hit_distance() met, or -1.
+static var _last_face := -1
 
 
 static func _is_empty_group(n: Node) -> bool:
@@ -102,6 +136,7 @@ static func _is_empty_group(n: Node) -> bool:
 
 # Distance along the ray to where it meets `g`, or -1.
 static func _hit_distance(g: GeometryInstance3D, from: Vector3, dir: Vector3) -> float:
+	_last_face = -1
 	var inv := g.global_transform.affine_inverse()
 	var lf := inv * from
 	var ld := inv.basis * dir
@@ -117,6 +152,7 @@ static func _hit_distance(g: GeometryInstance3D, from: Vector3, dir: Vector3) ->
 			var r: Dictionary = tri.intersect_ray(lf, ld)
 			if r.is_empty():
 				return -1.0
+			_last_face = int(r.get("face_index", -1))
 			return from.distance_to(g.global_transform * (r.position as Vector3))
 	if g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh:
 		return _multimesh_distance(g, from, dir)

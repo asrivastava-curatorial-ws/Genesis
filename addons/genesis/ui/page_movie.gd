@@ -75,6 +75,16 @@ func _init() -> void:
 	transport.add_child(_scrub)
 	add_child(transport)
 
+	GnUi.heading(self, "Fly through your views")
+	GnUi.note(self, "Pick two or more saved views: the camera glides through them in this order. With one, it holds still.")
+	_cams = ItemList.new()
+	_cams.select_mode = ItemList.SELECT_MULTI
+	_cams.custom_minimum_size.y = 80
+	add_child(_cams)
+	_path_secs = GnUi.slider(self, "Length", 2.0, 60.0, 0.5, func(_v): pass, func(v): return "%.1f s" % v)
+	GnUi.show_value(_path_secs, 8.0)
+	GnUi.button(self, "Add this shot", _add_path, "add")
+
 	GnUi.heading(self, "Shots")
 	_shots = ItemList.new()
 	_shots.custom_minimum_size.y = 90
@@ -84,85 +94,7 @@ func _init() -> void:
 	GnUi.button(edit, "Remove", _remove)
 	add_child(edit)
 
-	# The edit: how the shots join, what is written over them, the music.
-	GnUi.heading(self, "The edit")
-	_edit_note = GnUi.note(self, "")
-	_trans = GnUi.option(self, "Selected shot comes in with", GnFilm.TRANSITIONS, func(_t): _save_transition())
-	_trans_s = GnUi.slider(self, "Taking", 0.2, 5.0, 0.1, func(_v): _save_transition(), func(v): return "%.1f s" % v)
-	GnUi.show_value(_trans_s, 1.0)
-	_shots.item_selected.connect(func(_i): _show_transition())
-	_fade_out = GnUi.slider(self, "Fade to black at the end", 0.0, 5.0, 0.1,
-		func(v): GnFilm.set_value("fade_out", v), func(v): return "none" if v <= 0.0 else "%.1f s" % v)
-	var srow := HFlowContainer.new()
-	GnUi.button(srow, "Soundtrack…", _pick_sound, "music")
-	GnUi.button(srow, "No soundtrack", func():
-		GnFilm.set_value("sound", "")
-		refresh())
-	add_child(srow)
-	_sound_note = GnUi.note(self, "")
-	_sound_volume = GnUi.slider(self, "Its volume", 0.0, 2.0, 0.05,
-		func(v): GnFilm.set_value("sound_volume", v), func(v): return "%d%%" % int(v * 100))
-
-	GnUi.heading(self, "Add a path through cameras")
-	GnUi.note(self, "Pick saved cameras: with two or more the camera glides through them in list order; with one it holds still (to watch people walk by, say).")
-	_cams = ItemList.new()
-	_cams.select_mode = ItemList.SELECT_MULTI
-	_cams.custom_minimum_size.y = 80
-	add_child(_cams)
-	_path_secs = GnUi.slider(self, "Length", 2.0, 60.0, 0.5, func(_v): pass, func(v): return "%.1f s" % v)
-	GnUi.show_value(_path_secs, 8.0)
-	GnUi.button(self, "Add path", _add_path, "add")
-
-	GnUi.heading(self, "Add an orbit")
-	GnUi.note(self, "Circles whatever is selected in the scene (the building, usually).")
-	_orbit_deg = GnUi.slider(self, "Turn", 30.0, 360.0, 5.0, func(_v): pass, func(v): return "%d°" % int(v))
-	_orbit_height = GnUi.slider(self, "Height", 1.5, 60.0, 0.5, func(_v): pass, func(v): return "%.1f m" % v)
-	_orbit_secs = GnUi.slider(self, "Length", 2.0, 60.0, 0.5, func(_v): pass, func(v): return "%.1f s" % v)
-	GnUi.show_value(_orbit_deg, 120.0)
-	GnUi.show_value(_orbit_height, 8.0)
-	GnUi.show_value(_orbit_secs, 10.0)
-	GnUi.button(self, "Add orbit", _add_orbit, "orbit")
-
-	GnUi.heading(self, "Time-lapse")
-	_lapse = CheckBox.new()
-	_lapse.text = "The sun moves through the film"
-	_lapse.toggled.connect(func(_on): _save_lapse())
-	add_child(_lapse)
-	_lapse_from = GnUi.slider(self, "From", 4.0, 22.0, 0.25, func(_v): _save_lapse(), _clock)
-	_lapse_to = GnUi.slider(self, "To", 4.0, 22.0, 0.25, func(_v): _save_lapse(), _clock)
-	GnUi.show_value(_lapse_from, 7.0)
-	GnUi.show_value(_lapse_to, 19.0)
-
-	GnUi.heading(self, "Moving objects")
-	var mrow := HFlowContainer.new()
-	if GnHost.supports("editor"):
-		GnUi.note(self, "Traffic, people, boats. Add a path, shape it with Godot's path tool, put things on it; set the speed in the Inspector.")
-		GnUi.button(mrow, "Add a path", _add_mover)
-	else:
-		GnUi.note(self, "Traffic, people, boats. Draw a path: click points on the ground, a deck or a roof, then press Enter. Drag a point to move it, Ctrl + click the path to add one, right-click a point to remove it. Then select what should travel and put it on the path; speed, direction and round corners are in the Properties panel. The walkers (Assets, people) walk as they go.")
-		GnUi.button(mrow, "Draw a path", func(): GnHost.start_tool("draw_path"), "route")
-		GnUi.button(mrow, "Add points to it", _extend)
-		var traffic := GnUi.button(mrow, "Draw traffic", func(): GnHost.start_tool("draw_traffic"), "car")
-		traffic.tooltip_text = "A road's worth of cars, buses and lorries, or people walking, made and kept moving along the line you draw. What travels, how far apart, lanes and both ways are in Properties."
-	add_child(mrow)
-	var rrow := HBoxContainer.new()
-	GnUi.button(rrow, "Put selection on it", _ride)
-	add_child(rrow)
-
-	GnUi.heading(self, "Phasing: build it up")
-	GnUi.note(self, "Select objects (a floor, a stage, the trees) and say when they arrive in the film and how.")
-	_phase_at = GnUi.slider(self, "Arrive at", 0.0, 120.0, 0.5, func(_v): pass, func(v): return "%.1f s" % v)
-	_phase_over = GnUi.slider(self, "Taking", 0.0, 30.0, 0.5, func(_v): pass, func(v): return "%.1f s" % v)
-	GnUi.show_value(_phase_over, 2.0)
-	_phase_style = GnUi.option(self, "How", GnPhasing.STYLES, func(_t): pass)
-	var prow := HFlowContainer.new()
-	GnUi.button(prow, "Phase the selection", _phase)
-	GnUi.button(prow, "Clear its phasing", func():
-		GnPhasing.clear(_selected3d())
-		refresh())
-	add_child(prow)
-
-	GnUi.heading(self, "Render")
+	GnUi.heading(self, "Make the film")
 	_size = GnUi.option(self, "Size", SIZES.keys(), func(_t): pass)
 	_render_button = GnUi.primary(self, "Render the movie", _render, "film")
 	_stop_button = GnUi.button(self, "Stop rendering", func(): GnPhotoreal.stop(), "stop")
@@ -171,6 +103,74 @@ func _init() -> void:
 	_status = GnUi.note(self, "")
 	GnUi.button(self, "Show the renders folder", func():
 		OS.shell_show_in_file_manager(ProjectSettings.globalize_path(GnPaths.at(GnRender.OUTPUT_DIR)) if _last == "" else _last), "folder_open")
+
+	# The edit: how the shots join, what is written over them, the music.
+	var join := GnUi.section(self, "Transitions and music", "How shots join, fades and music")
+	_edit_note = GnUi.note(join, "")
+	_trans = GnUi.option(join, "Selected shot comes in with", GnFilm.TRANSITIONS, func(_t): _save_transition())
+	_trans_s = GnUi.slider(join, "Taking", 0.2, 5.0, 0.1, func(_v): _save_transition(), func(v): return "%.1f s" % v)
+	GnUi.show_value(_trans_s, 1.0)
+	_shots.item_selected.connect(func(_i): _show_transition())
+	_fade_out = GnUi.slider(join, "Fade to black at the end", 0.0, 5.0, 0.1,
+		func(v): GnFilm.set_value("fade_out", v), func(v): return "none" if v <= 0.0 else "%.1f s" % v)
+	var srow := HFlowContainer.new()
+	GnUi.button(srow, "Soundtrack…", _pick_sound, "music")
+	GnUi.button(srow, "No soundtrack", func():
+		GnFilm.set_value("sound", "")
+		refresh())
+	join.add_child(srow)
+	_sound_note = GnUi.note(join, "")
+	_sound_volume = GnUi.slider(join, "Its volume", 0.0, 2.0, 0.05,
+		func(v): GnFilm.set_value("sound_volume", v), func(v): return "%d%%" % int(v * 100))
+
+	var orbit := GnUi.section(self, "Circle round something", "Circle round what is selected")
+	GnUi.note(orbit, "Circles whatever is selected in the scene (the building, usually).")
+	_orbit_deg = GnUi.slider(orbit, "Turn", 30.0, 360.0, 5.0, func(_v): pass, func(v): return "%d°" % int(v))
+	_orbit_height = GnUi.slider(orbit, "Height", 1.5, 60.0, 0.5, func(_v): pass, func(v): return "%.1f m" % v)
+	_orbit_secs = GnUi.slider(orbit, "Length", 2.0, 60.0, 0.5, func(_v): pass, func(v): return "%.1f s" % v)
+	GnUi.show_value(_orbit_deg, 120.0)
+	GnUi.show_value(_orbit_height, 8.0)
+	GnUi.show_value(_orbit_secs, 10.0)
+	GnUi.button(orbit, "Add orbit", _add_orbit, "orbit")
+
+	var lapse := GnUi.section(self, "Time-lapse of the sun", "The sun moves while the film runs")
+	_lapse = CheckBox.new()
+	_lapse.text = "The sun moves through the film"
+	_lapse.toggled.connect(func(_on): _save_lapse())
+	lapse.add_child(_lapse)
+	_lapse_from = GnUi.slider(lapse, "From", 4.0, 22.0, 0.25, func(_v): _save_lapse(), _clock)
+	_lapse_to = GnUi.slider(lapse, "To", 4.0, 22.0, 0.25, func(_v): _save_lapse(), _clock)
+	GnUi.show_value(_lapse_from, 7.0)
+	GnUi.show_value(_lapse_to, 19.0)
+
+	var movers := GnUi.section(self, "People and traffic on the move", "People, traffic and boats on paths")
+	var mrow := HFlowContainer.new()
+	if GnHost.supports("editor"):
+		GnUi.note(movers, "Traffic, people, boats. Add a path, shape it with Godot's path tool, put things on it; set the speed in the Inspector.")
+		GnUi.button(mrow, "Add a path", _add_mover)
+	else:
+		GnUi.note(movers, "Traffic, people, boats. Draw a path: click points on the ground, a deck or a roof, then press Enter. Drag a point to move it, Ctrl + click the path to add one, right-click a point to remove it. Then select what should travel and put it on the path; speed, direction and round corners are in the Properties panel. The walkers (Assets, people) walk as they go.")
+		GnUi.button(mrow, "Draw a path", func(): GnHost.start_tool("draw_path"), "route")
+		GnUi.button(mrow, "Add points to it", _extend)
+		var traffic := GnUi.button(mrow, "Draw traffic", func(): GnHost.start_tool("draw_traffic"), "car")
+		traffic.tooltip_text = "A road's worth of cars, buses and lorries, or people walking, made and kept moving along the line you draw. What travels, how far apart, lanes and both ways are in Properties."
+	movers.add_child(mrow)
+	var rrow := HBoxContainer.new()
+	GnUi.button(rrow, "Put selection on it", _ride)
+	movers.add_child(rrow)
+
+	var phases := GnUi.section(self, "Build it up in phases", "Things that arrive one after another")
+	GnUi.note(phases, "Select objects (a floor, a stage, the trees) and say when they arrive in the film and how.")
+	_phase_at = GnUi.slider(phases, "Arrive at", 0.0, 120.0, 0.5, func(_v): pass, func(v): return "%.1f s" % v)
+	_phase_over = GnUi.slider(phases, "Taking", 0.0, 30.0, 0.5, func(_v): pass, func(v): return "%.1f s" % v)
+	GnUi.show_value(_phase_over, 2.0)
+	_phase_style = GnUi.option(phases, "How", GnPhasing.STYLES, func(_t): pass)
+	var prow := HFlowContainer.new()
+	GnUi.button(prow, "Phase the selection", _phase)
+	GnUi.button(prow, "Clear its phasing", func():
+		GnPhasing.clear(_selected3d())
+		refresh())
+	phases.add_child(prow)
 
 
 func refresh() -> void:

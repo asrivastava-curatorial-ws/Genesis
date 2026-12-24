@@ -26,8 +26,12 @@ const GnLiveRender := preload("res://addons/genesis/core/gn_live_render.gd")
 const GnBig := preload("res://addons/genesis/core/gn_big.gd")
 const GnSceneExport := preload("res://addons/genesis/core/gn_scene_export.gd")
 const TransformGizmo := preload("res://app/runtime/transform_gizmo.gd")
+const GnMaterials := preload("res://addons/genesis/core/gn_materials.gd")
+const P := preload("res://addons/genesis/ui/gn_palette.gd")
 
 signal view_changed
+## A surface was clicked: the mesh it is on and its number there.
+signal surface_clicked(shape: MeshInstance3D, surface: int)
 
 const DEFAULT_PIVOT := Vector3.ZERO
 const DEFAULT_DISTANCE := 28.0
@@ -40,6 +44,8 @@ const CLICK_PIXELS := 4.0
 const ORBIT_SPEED := 0.008
 const FLY_SPEED := 8.0
 const SELECTION_COLOUR := Color(1.0, 0.62, 0.15)
+## Words over the 3D view, on their dark card: the same in every palette, as the scene behind them is.
+const INK := Color("#f4f7fb")
 
 var viewport: SubViewport
 var camera: Camera3D
@@ -78,6 +84,9 @@ var _drag := ""
 var _press_at := Vector2.ZERO
 var _mouse := Vector2.ZERO
 var _fly := Vector3.ZERO
+## How far down the bars that float along the top reach.
+var top_room := 60.0
+var _paint_on := {}              # what a material being dragged over the view would go on
 
 
 func _init() -> void:
@@ -115,11 +124,13 @@ func _init() -> void:
 	_live_words.theme_type_variation = &"MutedLabel"
 	_live_words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_live_words.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	_live_words.offset_left = 12
-	_live_words.offset_top = -30
-	_live_words.offset_bottom = -8
-	_live_words.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
-	_live_words.add_theme_constant_override("outline_size", 4)
+	# (Beside the axes in that corner.)
+	_live_words.offset_left = 96
+	_live_words.offset_top = -34
+	_live_words.offset_bottom = -12
+	_live_words.add_theme_color_override("font_color", INK)
+	_live_words.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
+	_live_words.add_theme_constant_override("outline_size", 5)
 	_live_words.visible = false
 	add_child(_live_words)
 	_overlay = Control.new()
@@ -579,6 +590,8 @@ func _click(at: Vector2, add: bool) -> void:
 				sel.clear()
 			return
 		node = hit.node
+		if hit.get("shape") is MeshInstance3D and int(hit.surface) >= 0:
+			surface_clicked.emit.call_deferred(hit.shape, int(hit.surface))
 	if add:
 		if sel.contains(node):
 			sel.remove_node(node)
@@ -625,6 +638,13 @@ func point_at_screen(screen_point: Vector2i) -> Variant:
 # A model dragged from the asset grid: it follows the mouse over the view as it
 # would when placed by clicking, and lands where it is let go.
 func _can_drop_data(at: Vector2, data: Variant) -> bool:
+	_mouse = at
+	if data is Dictionary and data.has("genesis_material") and is_instance_valid(_attached):
+		# A material goes on the surface under the mouse, which is marked meanwhile.
+		var under := Picker.pick(camera, at, _attached)
+		_paint_on = under if under.get("shape") is MeshInstance3D and int(under.get("surface", -1)) >= 0 else {}
+		_redraw()
+		return not _paint_on.is_empty()
 	if not (data is Dictionary and data.has("genesis_asset")) or not is_instance_valid(_attached):
 		return false
 	var a: Dictionary = data.genesis_asset
@@ -639,7 +659,18 @@ func _can_drop_data(at: Vector2, data: Variant) -> bool:
 	return true
 
 
-func _drop_data(at: Vector2, _data: Variant) -> void:
+func _drop_data(at: Vector2, data: Variant) -> void:
+	if data is Dictionary and data.has("genesis_material"):
+		if not _paint_on.is_empty():
+			var s := GnMaterials.Surface.new()
+			s.mesh = _paint_on.shape
+			s.index = int(_paint_on.surface)
+			GnMaterials.apply_preset(s, str(data.genesis_material))
+			GnHost.select(_paint_on.node)
+			surface_clicked.emit.call_deferred(s.mesh, s.index)
+		_paint_on = {}
+		_redraw()
+		return
 	var placer = App.modules.placer
 	placer.hover(camera, at)
 	placer.place_here()
@@ -650,6 +681,9 @@ func _drop_data(at: Vector2, _data: Variant) -> void:
 
 func _notification(what: int) -> void:
 	# Let go somewhere else: nothing is placed.
+	if what == NOTIFICATION_DRAG_END and not _paint_on.is_empty():
+		_paint_on = {}
+		_redraw()
 	if what == NOTIFICATION_DRAG_END and App.modules and App.modules.placer.by_drag:
 		App.modules.placer.stop()
 		_redraw()
@@ -668,6 +702,9 @@ func _draw_overlay() -> void:
 	for n in GnHost.selected_nodes():
 		if n is Node3D and root.is_ancestor_of(n):
 			_draw_box(bounds_of([n]), SELECTION_COLOUR)
+	if not _paint_on.is_empty() and is_instance_valid(_paint_on.shape):
+		_draw_box(bounds_of([_paint_on.shape]), P.BRAND)
+		_pill(_mouse + Vector2(18, -16), "Put it on %s" % (_paint_on.node as Node).name, INK, 14)
 	_draw_markers(root)
 	App.modules.paths.draw(_overlay, camera, root)
 	gizmo.draw(_overlay, camera)
@@ -693,11 +730,12 @@ func _draw_overlay() -> void:
 		var font := _overlay.get_theme_default_font()
 		var room := maxf(_overlay.size.x - 48.0, 120.0)
 		var box := font.get_multiline_string_size(tool_note, HORIZONTAL_ALIGNMENT_LEFT, room, 13)
-		_overlay.draw_style_box(_card_style(), Rect2(Vector2(12, 12), box + Vector2(24, 16)))
-		_overlay.draw_multiline_string(font, Vector2(24, 20 + font.get_ascent(13)), tool_note, HORIZONTAL_ALIGNMENT_LEFT, room, 13, -1, Color("#e6edf3"))
+		# (Under the tools that float along the top.)
+		_overlay.draw_style_box(_card_style(), Rect2(Vector2(10, top_room), box + Vector2(24, 16)))
+		_overlay.draw_multiline_string(font, Vector2(22, top_room + 8 + font.get_ascent(13)), tool_note, HORIZONTAL_ALIGNMENT_LEFT, room, 13, -1, INK)
 	var s := gizmo.status()
 	if s != "":
-		_pill(_mouse + Vector2(18, -16), s, Color("#e6edf3"), 13)
+		_pill(_mouse + Vector2(18, -16), s, INK, 13)
 
 
 static var _card: StyleBoxFlat
@@ -708,9 +746,9 @@ static func _card_style() -> StyleBoxFlat:
 	if _card == null:
 		_card = StyleBoxFlat.new()
 		_card.bg_color = Color("#0d1117e6")
-		_card.border_color = Color("#30363d")
+		_card.border_color = Color("#3b4756")
 		_card.set_border_width_all(1)
-		_card.set_corner_radius_all(6)
+		_card.set_corner_radius_all(8)
 		_card.anti_aliasing = true
 	return _card
 

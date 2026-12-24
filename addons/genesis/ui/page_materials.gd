@@ -14,6 +14,9 @@ var _hint: Label
 var _body: VBoxContainer
 var _surfaces: ItemList
 var _presets: ItemList
+var _presets_head: Label
+var _find: LineEdit
+var _shown_presets: Array[int] = []       # the presets listed now (all of them, or those that match the search)
 var _color: ColorPickerButton
 var _rough: HSlider
 var _metal: HSlider
@@ -47,103 +50,26 @@ var _tile_timer: Timer
 
 func _init() -> void:
 	name = "Materials"
-	_hint = GnUi.note(self, "Select an object in the scene to change its materials.")
+	_hint = GnUi.note(self, "Click something in the 3D view. Its surfaces show here; then pick a material below.")
 	_body = VBoxContainer.new()
 	add_child(_body)
 	GnUi.heading(_body, "Surface")
 	_surfaces = ItemList.new()
-	_surfaces.custom_minimum_size.y = 175
+	_surfaces.custom_minimum_size.y = 120
 	_surfaces.item_selected.connect(func(_i): _show_surface())
 	_body.add_child(_surfaces)
 
-	GnUi.heading(_body, "Presets")
+	_presets_head = GnUi.heading(_body, "Presets")
 	_presets = ItemList.new()
 	_presets.custom_minimum_size.y = 250
 	_presets.icon_mode = ItemList.ICON_MODE_TOP
 	_presets.fixed_icon_size = Vector2i(56, 56)
 	_presets.max_columns = 0
 	_presets.same_column_width = true
-	_presets.item_clicked.connect(func(i, _p, _b): _apply(i))
+	_presets.item_clicked.connect(func(i, _p, _b): if i < _shown_presets.size(): _apply(_shown_presets[i]))
 	_body.add_child(_presets)
 
-	GnUi.heading(_body, "Your own image")
-	_tile = GnUi.slider(_body, "One tile is", 0.1, 10.0, 0.05, func(_v): pass, func(v): return "%.2f m across" % v)
-	GnUi.show_value(_tile, 1.0)
-	GnUi.button(_body, "Use an image…", _pick_image, "image")
-	_own_note = GnUi.note(_body, "A photo or texture map. Normal, roughness and height maps beside it, named the usual way, come too.")
-
-	GnUi.heading(_body, "Tiles and grout")
-	_tile_layout = GnUi.option(_body, "Layout", GnTiles.LAYOUTS, func(_t): _tiles_changed())
-	for spec in [["tile_w", "Tile width", 10.0, 1200.0, 5.0, "%d mm"],
-			["tile_h", "Tile height", 10.0, 1200.0, 5.0, "%d mm"], ["grout", "Grout joint", 0.5, 20.0, 0.5, "%.1f mm"]]:
-		var unit: String = spec[5]
-		_tile_sliders[spec[0]] = GnUi.slider(_body, spec[1], spec[2], spec[3], spec[4],
-			func(_v): _tiles_changed(), func(v): return unit % v)
-	_tile_sliders.gloss = GnUi.slider(_body, "Tile finish", 0.02, 1.0, 0.01, func(_v): _tiles_changed(),
-		func(v): return "glazed" if v < 0.15 else ("matte" if v > 0.7 else "satin"))
-	_tile_sliders.variation = GnUi.slider(_body, "Shade variation", 0.0, 1.0, 0.05, func(_v): _tiles_changed(),
-		func(v): return "none" if v <= 0.0 else "%d%%" % int(v * 100))
-	for spec in [["colour", "Tile colour"], ["colour_2", "Second colour"], ["grout_colour", "Grout colour"]]:
-		var trow := HBoxContainer.new()
-		var tl := Label.new()
-		tl.text = spec[1]
-		tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var pick := ColorPickerButton.new()
-		pick.custom_minimum_size = Vector2(90, 26)
-		pick.edit_alpha = false
-		pick.popup_closed.connect(_tiles_changed)
-		trow.add_child(tl)
-		trow.add_child(pick)
-		_body.add_child(trow)
-		_tile_colours[spec[0]] = pick
-	GnUi.button(_body, "Tile this surface", func(): _tile_now())
-	_tile_note = GnUi.note(_body, "Real-size tiles with their grout, laid in world space.")
-	# Adjusting a tiled surface redraws it once the controls settle.
-	_tile_timer = Timer.new()
-	_tile_timer.one_shot = true
-	_tile_timer.wait_time = 0.4
-	_tile_timer.timeout.connect(_tile_now)
-	_body.add_child(_tile_timer)
-	_show_tiles(GnTiles.DEFAULTS)
-
-	# One material over another, where a mask says.
-	GnUi.heading(_body, "Layers")
-	_layers_note = GnUi.note(_body, "One material over another: plaster in patches over brick, moss in the joints, bare metal on the raised edges, streaks of damp.")
-	_layers_list = ItemList.new()
-	_layers_list.custom_minimum_size.y = 84
-	_layers_list.item_selected.connect(func(_i): _show_layer())
-	_body.add_child(_layers_list)
-	_layer_preset = GnUi.option(_body, "Lay on", [], func(_t): pass)
-	var lrow := HFlowContainer.new()
-	GnUi.button(lrow, "Add as a layer", _add_layer, "layers_2")
-	GnUi.button(lrow, "Remove the layer", _remove_layer, "trash")
-	GnUi.button(lrow, "Take the layers off", _clear_layers)
-	_body.add_child(lrow)
-	_layer_mask = GnUi.option(_body, "Where it lies", GnMaterialLayers.MASKS, func(t): _set_layer("mask", t))
-	for spec in [["amount", "How much", 0.0, 1.0, 0.01], ["scale", "Pattern size", 0.3, 4.0, 0.05], ["soft", "Soft edge", 0.0, 1.0, 0.01],
-			["thickness", "Thickness", 0.0, 1.0, 0.01]]:
-		var key: String = spec[0]
-		_layer_sliders[key] = GnUi.slider(_body, spec[1], spec[2], spec[3], spec[4], func(v): _set_layer(key, v),
-			func(v): return ("%d%%" % int(v * 100)) if key != "scale" else "%.2f×" % v)
-	var trow := HBoxContainer.new()
-	var tlabel := Label.new()
-	tlabel.text = "Its tint"
-	tlabel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_layer_tint = ColorPickerButton.new()
-	_layer_tint.custom_minimum_size = Vector2(90, 26)
-	_layer_tint.edit_alpha = false
-	_layer_tint.color = Color.WHITE
-	_layer_tint.popup_closed.connect(func(): _set_layer("tint", _layer_tint.color))
-	trow.add_child(tlabel)
-	trow.add_child(_layer_tint)
-	_body.add_child(trow)
-	_layers_timer = Timer.new()
-	_layers_timer.one_shot = true
-	_layers_timer.wait_time = 0.45
-	_layers_timer.timeout.connect(_draw_layers)
-	_body.add_child(_layers_timer)
-
-	GnUi.heading(_body, "Finish")
+	var finish := GnUi.section(_body, "Adjust it", "Colour, gloss, relief, wear", true)
 	var row := HBoxContainer.new()
 	var l := Label.new()
 	l.text = "Colour"
@@ -153,36 +79,36 @@ func _init() -> void:
 	_color.color_changed.connect(func(c): _set_prop("albedo_color", c))
 	row.add_child(l)
 	row.add_child(_color)
-	_body.add_child(row)
-	_rough = GnUi.slider(_body, "Roughness", 0.0, 1.0, 0.01,
+	finish.add_child(row)
+	_rough = GnUi.slider(finish, "Roughness", 0.0, 1.0, 0.01,
 		func(v): _set_prop("roughness", v), func(v): return "glossy" if v < 0.15 else ("matte" if v > 0.8 else "%.2f" % v))
-	_metal = GnUi.slider(_body, "Metallic", 0.0, 1.0, 0.01,
+	_metal = GnUi.slider(finish, "Metallic", 0.0, 1.0, 0.01,
 		func(v): _set_prop("metallic", v), func(v): return "%.2f" % v)
-	_opacity = GnUi.slider(_body, "Opacity", 0.05, 1.0, 0.01,
+	_opacity = GnUi.slider(finish, "Opacity", 0.05, 1.0, 0.01,
 		func(v):
 			var c := _color.color
 			c.a = v
 			_color.color = c
 			_set_prop("albedo_color", c),
 		func(v): return "%d%%" % int(v * 100))
-	_scale = GnUi.slider(_body, "Pattern size", 0.25, 4.0, 0.05,
+	_scale = GnUi.slider(finish, "Pattern size", 0.25, 4.0, 0.05,
 		func(v): _set_pattern(v), func(v): return "%d%%" % int(v * 100))
 	_scale_row = _scale.get_parent()
-	_weather = GnUi.slider(_body, "Weathering", 0.0, 1.0, 0.2,
+	_weather = GnUi.slider(finish, "Weathering", 0.0, 1.0, 0.2,
 		func(v):
 			var s := _surface()
 			if s:
 				GnWeathering.apply(s, v),
 		func(v): return ["new", "a little", "weathered", "well weathered", "old", "very old"][clampi(roundi(v * 5), 0, 5)])
 	# What makes a surface more than a picture of one.
-	_relief = GnUi.slider(_body, "Relief", 0.0, GnMaterials.RELIEF_MAX * 100.0, 0.1,
+	_relief = GnUi.slider(finish, "Relief", 0.0, GnMaterials.RELIEF_MAX * 100.0, 0.1,
 		func(v):
 			var s := _surface()
 			if s:
 				GnMaterials.set_relief(s, v / 100.0),
 		func(v): return "flat" if v <= 0.0 else "%.1f cm" % v)
 	_relief.tooltip_text = "How far the surface's height map moves it in and out: brick joints, cobbles, bark.\nCycles moves the surface itself, Eevee shades it as if moved. Without a height map, the heights are worked out from the normal map."
-	_inside = GnUi.slider(_body, "Light inside", 0.0, 1.0, 0.01,
+	_inside = GnUi.slider(finish, "Light inside", 0.0, 1.0, 0.01,
 		func(v):
 			var s := _surface()
 			if s:
@@ -197,7 +123,85 @@ func _init() -> void:
 		if s and s.material() is BaseMaterial3D and GnMaterials.is_solid_glass(s.material()) != on:
 			GnMaterials.set_solid_glass(s, on)
 			_show_surface())
-	_body.add_child(_solid_glass)
+	finish.add_child(_solid_glass)
+
+	var own := GnUi.section(_body, "Your own image", "A photograph or a texture of your own")
+	_tile = GnUi.slider(own, "One tile is", 0.1, 10.0, 0.05, func(_v): pass, func(v): return "%.2f m across" % v)
+	GnUi.show_value(_tile, 1.0)
+	GnUi.button(own, "Use an image…", _pick_image, "image")
+	_own_note = GnUi.note(own, "A photo or texture map. Normal, roughness and height maps beside it, named the usual way, come too.")
+
+	var tiles := GnUi.section(_body, "Tiles and grout", "Real tiles at real sizes, with their joints")
+	_tile_layout = GnUi.option(tiles, "Layout", GnTiles.LAYOUTS, func(_t): _tiles_changed())
+	for spec in [["tile_w", "Tile width", 10.0, 1200.0, 5.0, "%d mm"],
+			["tile_h", "Tile height", 10.0, 1200.0, 5.0, "%d mm"], ["grout", "Grout joint", 0.5, 20.0, 0.5, "%.1f mm"]]:
+		var unit: String = spec[5]
+		_tile_sliders[spec[0]] = GnUi.slider(tiles, spec[1], spec[2], spec[3], spec[4],
+			func(_v): _tiles_changed(), func(v): return unit % v)
+	_tile_sliders.gloss = GnUi.slider(tiles, "Tile finish", 0.02, 1.0, 0.01, func(_v): _tiles_changed(),
+		func(v): return "glazed" if v < 0.15 else ("matte" if v > 0.7 else "satin"))
+	_tile_sliders.variation = GnUi.slider(tiles, "Shade variation", 0.0, 1.0, 0.05, func(_v): _tiles_changed(),
+		func(v): return "none" if v <= 0.0 else "%d%%" % int(v * 100))
+	for spec in [["colour", "Tile colour"], ["colour_2", "Second colour"], ["grout_colour", "Grout colour"]]:
+		var trow := HBoxContainer.new()
+		var tl := Label.new()
+		tl.text = spec[1]
+		tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var pick := ColorPickerButton.new()
+		pick.custom_minimum_size = Vector2(90, 26)
+		pick.edit_alpha = false
+		pick.popup_closed.connect(_tiles_changed)
+		trow.add_child(tl)
+		trow.add_child(pick)
+		tiles.add_child(trow)
+		_tile_colours[spec[0]] = pick
+	GnUi.button(tiles, "Tile this surface", func(): _tile_now())
+	_tile_note = GnUi.note(tiles, "Real-size tiles with their grout, laid in world space.")
+	# Adjusting a tiled surface redraws it once the controls settle.
+	_tile_timer = Timer.new()
+	_tile_timer.one_shot = true
+	_tile_timer.wait_time = 0.4
+	_tile_timer.timeout.connect(_tile_now)
+	tiles.add_child(_tile_timer)
+	_show_tiles(GnTiles.DEFAULTS)
+
+	# One material over another, where a mask says.
+	var layers := GnUi.section(_body, "Layers of material", "One material over another: moss, wear, damp")
+	_layers_note = GnUi.note(layers, "One material over another: plaster in patches over brick, moss in the joints, bare metal on the raised edges, streaks of damp.")
+	_layers_list = ItemList.new()
+	_layers_list.custom_minimum_size.y = 84
+	_layers_list.item_selected.connect(func(_i): _show_layer())
+	layers.add_child(_layers_list)
+	_layer_preset = GnUi.option(layers, "Lay on", [], func(_t): pass)
+	var lrow := HFlowContainer.new()
+	GnUi.button(lrow, "Add as a layer", _add_layer, "layers_2")
+	GnUi.button(lrow, "Remove the layer", _remove_layer, "trash")
+	GnUi.button(lrow, "Take the layers off", _clear_layers)
+	layers.add_child(lrow)
+	_layer_mask = GnUi.option(layers, "Where it lies", GnMaterialLayers.MASKS, func(t): _set_layer("mask", t))
+	for spec in [["amount", "How much", 0.0, 1.0, 0.01], ["scale", "Pattern size", 0.3, 4.0, 0.05], ["soft", "Soft edge", 0.0, 1.0, 0.01],
+			["thickness", "Thickness", 0.0, 1.0, 0.01]]:
+		var key: String = spec[0]
+		_layer_sliders[key] = GnUi.slider(layers, spec[1], spec[2], spec[3], spec[4], func(v): _set_layer(key, v),
+			func(v): return ("%d%%" % int(v * 100)) if key != "scale" else "%.2f×" % v)
+	var trow := HBoxContainer.new()
+	var tlabel := Label.new()
+	tlabel.text = "Its tint"
+	tlabel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_layer_tint = ColorPickerButton.new()
+	_layer_tint.custom_minimum_size = Vector2(90, 26)
+	_layer_tint.edit_alpha = false
+	_layer_tint.color = Color.WHITE
+	_layer_tint.popup_closed.connect(func(): _set_layer("tint", _layer_tint.color))
+	trow.add_child(tlabel)
+	trow.add_child(_layer_tint)
+	layers.add_child(trow)
+	_layers_timer = Timer.new()
+	_layers_timer.one_shot = true
+	_layers_timer.wait_time = 0.45
+	_layers_timer.timeout.connect(_draw_layers)
+	layers.add_child(_layers_timer)
+
 
 
 func refresh() -> void:
@@ -221,14 +225,53 @@ func _fill_presets() -> void:
 	_preset_paths = GnMaterials.presets()
 	_layer_preset.clear()
 	for i in _preset_paths.size():
-		_presets.add_item(GnMaterials.preset_name(_preset_paths[i]))
 		_layer_preset.add_item(GnMaterials.preset_name(_preset_paths[i]))
-		GnHost.queue_resource_preview(_preset_paths[i], self, "_on_preview", i)
+	_list_presets()
+	for i in _preset_paths.size():
+		if not _pictures.has(_preset_paths[i]):
+			GnHost.queue_resource_preview(_preset_paths[i], self, "_on_preview", i)
 
 
-func _on_preview(_path: String, preview: Texture2D, _thumb: Texture2D, index: int) -> void:
-	if preview and index < _presets.item_count:
-		_presets.set_item_icon(index, preview)
+# The presets whose name has what is typed in the search (all of them when nothing is).
+func _list_presets() -> void:
+	var want := _find.text.strip_edges().to_lower() if _find else ""
+	_presets.clear()
+	_shown_presets.clear()
+	for i in _preset_paths.size():
+		var label := GnMaterials.preset_name(_preset_paths[i])
+		if want == "" or want in label.to_lower():
+			_presets.add_item(label, _pictures.get(_preset_paths[i]))
+			_shown_presets.append(i)
+
+
+func _on_preview(path: String, preview: Texture2D, _thumb: Texture2D, index: int) -> void:
+	if preview == null:
+		return
+	_pictures[path] = preview
+	var at := _shown_presets.find(index)
+	if at >= 0 and at < _presets.item_count:
+		_presets.set_item_icon(at, preview)
+
+
+var _pictures := {}                 # a preset's file -> its picture
+
+
+## The presets, for the tray under the 3D view, with a search.
+func lend_tray() -> Dictionary:
+	_presets_head.visible = false
+	_presets.fixed_icon_size = Vector2i(88, 88)
+	_presets.fixed_column_width = 116
+	_presets.max_text_lines = 1
+	_find = LineEdit.new()
+	_find.placeholder_text = "Search materials"
+	_find.clear_button_enabled = true
+	_find.custom_minimum_size.x = 220
+	_find.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
+	_find.text_changed.connect(func(_t): _list_presets())
+	_presets.set_drag_forwarding(_drag_preset, Callable(), Callable())
+	if _presets.item_count == 0:
+		_fill_presets()
+	return {"title": "Materials", "list": _presets, "head": [_find]}
 
 
 func _surface() -> GnMaterials.Surface:
@@ -367,8 +410,35 @@ func _draw_layers() -> void:
 	_show_surface()
 
 
+## The surface that was clicked in the 3D view is the one this page changes.
+func pick_surface(shape: MeshInstance3D, surface: int) -> void:
+	for i in _list.size():
+		if _list[i].mesh == shape and _list[i].index == surface:
+			_surfaces.select(i)
+			_surfaces.ensure_current_is_visible()
+			_show_surface()
+			return
+
+
+# A material dragged out of the tray, to be let go on a surface in the 3D view.
+func _drag_preset(at: Vector2) -> Variant:
+	var i := _presets.get_item_at_position(at, true)
+	if i < 0 or i >= _shown_presets.size():
+		return null
+	var pic := TextureRect.new()
+	pic.texture = _presets.get_item_icon(i)
+	pic.custom_minimum_size = Vector2(64, 64)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_presets.set_drag_preview(pic)
+	return {"genesis_material": _preset_paths[_shown_presets[i]]}
+
+
 func _apply(index: int) -> void:
 	var s := _surface()
+	if s == null:
+		GnHost.notice("Click something in the 3D view first, or drag the material onto it.")
+		return
 	if s and index < _preset_paths.size():
 		GnMaterials.apply_preset(s, _preset_paths[index])
 		_show_surface()

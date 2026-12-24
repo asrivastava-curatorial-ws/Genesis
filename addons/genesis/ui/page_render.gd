@@ -1,7 +1,14 @@
 @tool
 extends VBoxContainer
 
-# One beautiful still.
+# Pictures: one view or all of them, by any of the three renderers.
+
+## A picture is finished and saved, and how many seconds it took.
+signal rendered(path: String, seconds: float)
+## Rendering has begun (true) or ended (false).
+signal working(on: bool)
+## How far it is, in words.
+signal progressed(text: String)
 
 const GnUi := preload("res://addons/genesis/ui/gn_ui.gd")
 const GnHost := preload("res://addons/genesis/core/gn_host.gd")
@@ -41,6 +48,7 @@ var _upscale_factor: OptionButton
 var _upscale_button: Button
 var _result: Label
 var _last_path := ""
+var _began := 0
 
 # -1 is the fast preview: the final-render quality settings stay off.
 const QUALITY := {"Preview (fast)": -1, "Standard": 0, "High quality (16 samples)": 16, "Maximum quality (64 samples)": 64}
@@ -72,7 +80,7 @@ func _init() -> void:
 		if RENDERERS[label] == GnPhotoreal.renderer():
 			GnUi.select_text(_renderer, label)
 	_engine_note = GnUi.note(self, "")
-	_camera = GnUi.option(self, "Camera", [], func(_t): pass)
+	_camera = GnUi.option(self, "View", [], func(_t): pass)
 	_size = GnUi.option(self, "Size", GnRender.SIZES.keys(), func(_t): pass)
 	# Photoreal averages many renders: true lens blur, soft sun shadows and
 	# clean edges, for about twice the time at 16 samples.
@@ -86,45 +94,47 @@ func _init() -> void:
 					q[eng] = k
 			GnHost.set_setting("render_quality", q))
 	_caustics = CheckBox.new()
-	_caustics.text = "Caustics (Cycles)"
-	_caustics.tooltip_text = "Light gathered by water and by solid glass falls as bright patterns, and light bounces off shiny things onto what is near. Slower, and needs High or Best to come out clean.\nGlass gathers light when it is marked Solid glass on the Materials page."
+	_caustics.text = "Light patterns from glass and water"
+	_caustics.tooltip_text = "Caustics (Cycles): light gathered by water and by solid glass falls as bright patterns, and light bounces off shiny things onto what is near. Slower, and needs High or Best to come out clean.\nGlass gathers light when it is marked Solid glass on the Materials page."
 	_caustics.button_pressed = GnPhotoreal.caustics()
 	_caustics.toggled.connect(func(on): GnHost.set_setting("render_caustics", on))
 	add_child(_caustics)
 	_fill_quality()
-	_button = GnUi.primary(self, "Render still", _render, "image")
+	_button = GnUi.primary(self, "Render the picture", _render, "image")
 	_stop = GnUi.button(self, "Stop rendering", func(): GnPhotoreal.stop(), "stop")
 	_stop.visible = false
-	_all_button = GnUi.button(self, "Render every camera", _render_all, "layers")
-	_study_button = GnUi.button(self, "Sun study: 9:00, 12:00, 15:00", _sun_study, "sun")
-	_pano_button = GnUi.button(self, "360° panorama from this camera", _panorama, "orbit")
+	_all_button = GnUi.button(self, "Render every saved view", _render_all, "layers")
+	_result = GnUi.note(self, "")
+	GnUi.button(self, "Show the pictures' folder", func():
+		OS.shell_show_in_file_manager(ProjectSettings.globalize_path(
+			_last_path if _last_path != "" else GnPaths.at(GnRender.OUTPUT_DIR))), "folder_open")
+	var turn := GnUi.section(self, "All the way round (360°)", "Panoramas, for a headset or a web page")
+	_pano_button = GnUi.button(turn, "360° panorama from this view", _panorama, "orbit")
 	_stereo = CheckBox.new()
 	_stereo.text = "Stereo, for VR headsets"
 	_stereo.tooltip_text = "A 3D 360: the left eye above the right (top-bottom)"
-	add_child(_stereo)
-	_tour_button = GnUi.button(self, "Virtual tour of every camera", _tour, "globe")
+	turn.add_child(_stereo)
+	_tour_button = GnUi.button(turn, "Virtual tour of every view", _tour, "globe")
 	_tour_button.tooltip_text = "One web page that opens in any browser, and in a VR headset's"
-	_passes_button = GnUi.button(self, "Render passes for compositing", _passes, "layers")
+	var more := GnUi.section(self, "Sun study and passes", "The shadows at three times of day; separate pictures for compositing")
+	_study_button = GnUi.button(more, "Sun study: 9:00, 12:00, 15:00", _sun_study, "sun")
+	_passes_button = GnUi.button(more, "Render passes for compositing", _passes, "layers")
 	_passes_button.tooltip_text = "Depth, normals, object ID, mask and clay, as separate pictures. Eevee and Cycles add occlusion, diffuse, reflection, emission and colour, and one EXR file with every pass and Cryptomatte."
 	# The light mixer (Cycles): each group of lights kept apart in the render,
 	# to dim, brighten or tint afterwards without rendering again.
-	GnUi.heading(self, "Light mixer")
-	_mix_note = GnUi.note(self, "")
-	_mix_button = GnUi.button(self, "Render for the light mixer", _render_mix, "sliders")
+	var mix := GnUi.section(self, "Light mixer", "Dim, brighten or tint each group of lights after the render")
+	_mix_note = GnUi.note(mix, "")
+	_mix_button = GnUi.button(mix, "Render for the light mixer", _render_mix, "sliders")
 	_mix_button.tooltip_text = "A Cycles render that keeps the sun, the sky and each group of lamps apart, so their brightness and colour can be changed afterwards"
-	_mix_open = GnUi.button(self, "Open the light mixer", _open_mix, "sliders")
+	_mix_open = GnUi.button(mix, "Open the light mixer", _open_mix, "sliders")
 	_camera.item_selected.connect(func(_i): _refresh_mix())
 	# AI upscaling: a 4K still to 8K in seconds rather than rendering 8K.
-	_upscale_factor = GnUi.option(self, "AI upscale", ["×2", "×4"], func(_t): pass)
-	_upscale_button = GnUi.button(self, "AI upscale the last render", _upscale, "wand")
+	var up := GnUi.section(self, "Make it larger (AI)", "The last picture at twice or four times the size, in seconds")
+	_upscale_factor = GnUi.option(up, "Times larger", ["×2", "×4"], func(_t): pass)
+	_upscale_button = GnUi.button(up, "Enlarge the last picture", _upscale, "wand")
 	if GnUpscale.available() and not GnUpscale.installed():
 		_upscale_button.tooltip_text = "The first time, this downloads the free Real-ESRGAN upscaler (%d MB)." % GnUpscale.download_mb()
-	_upscale_factor.get_parent().visible = GnUpscale.available()
-	_upscale_button.visible = GnUpscale.available()
-	_result = GnUi.note(self, "")
-	GnUi.button(self, "Show the renders folder", func():
-		OS.shell_show_in_file_manager(ProjectSettings.globalize_path(
-			_last_path if _last_path != "" else GnPaths.at(GnRender.OUTPUT_DIR))), "folder_open")
+	up.get_parent().visible = GnUpscale.available()
 
 
 func refresh() -> void:
@@ -132,6 +142,10 @@ func refresh() -> void:
 	_camera.clear()
 	for cam in GnCameras.cameras():
 		_camera.add_item(cam.name)
+	# A view picked in the tray, the scene list or the 3D view is the one to render.
+	var picked := GnHost.selected_nodes()
+	if picked.size() == 1 and picked[0] is Camera3D:
+		keep = str(picked[0].name)
 	GnUi.select_text(_camera, keep)
 	_button.disabled = _camera.item_count == 0
 	_all_button.disabled = _camera.item_count < 2
@@ -140,7 +154,9 @@ func refresh() -> void:
 	_tour_button.disabled = _camera.item_count == 0
 	_passes_button.disabled = _camera.item_count == 0
 	if _camera.item_count == 0:
-		_result.text = "Save a view on the Cameras tab first."
+		_result.text = "Save a view first: a picture is made of a saved view."
+	elif _result.text.begins_with("Save a view first"):
+		_result.text = ""
 	_fill_quality()
 	_refresh_mix()
 
@@ -209,12 +225,11 @@ func _fill_quality() -> void:
 		GnUi.select_text(_quality, PHOTOREAL_QUALITY.get(GnPhotoreal.quality_of(eng), PHOTOREAL_QUALITY.Good))
 		var e := GnBlender.engine()
 		_engine_note.text = e.label if e.kind != "" else "The Eevee and Cycles engines were not found. They come with the program; see Help > Other Programs."
-		_engine_note.visible = true
 	else:
 		for k in QUALITY:
 			_quality.add_item(k)
 		GnUi.select_text(_quality, keep if keep in QUALITY else "High quality (16 samples)")
-		_engine_note.visible = false
+		_engine_note.text = ""
 
 
 func _photoreal() -> bool:
@@ -226,10 +241,69 @@ func _busy(on: bool) -> void:
 		b.disabled = on or _camera.item_count == 0
 	_all_button.disabled = on or _camera.item_count < 2
 	_stop.visible = on and _photoreal()
+	if on:
+		_began = Time.get_ticks_msec()
+	working.emit(on)
 
 
 func _say(text: String) -> void:
 	_result.text = text
+	progressed.emit(text)
+
+
+## Whether something is being rendered now.
+func is_working() -> bool:
+	return _button.disabled and _camera.item_count > 0
+
+
+## Renders one view with these choices, which the page then shows: `engine`
+## is "godot", "eevee" or "cycles"; `quality` is Draft, Good, High or Best
+## (Eevee and Cycles) or a number of samples (real-time).
+func quick(cam: Camera3D, engine: String, quality: Variant, size: String) -> void:
+	refresh()
+	for label in RENDERERS:
+		if RENDERERS[label] == engine:
+			GnUi.select_text(_renderer, label)
+	GnHost.set_setting("renderer", engine)
+	if GnPhotoreal.is_photoreal(engine):
+		var q = GnHost.get_setting("render_quality", {})
+		q = q.duplicate() if q is Dictionary else {}
+		q[engine] = str(quality)
+		GnHost.set_setting("render_quality", q)
+	_fill_quality()
+	if not GnPhotoreal.is_photoreal(engine):
+		for k in QUALITY:
+			if QUALITY[k] == quality:
+				GnUi.select_text(_quality, k)
+	GnUi.select_text(_size, size)
+	GnUi.select_text(_camera, str(cam.name))
+	await _render()
+
+
+## About how long a picture of `size` takes, in seconds, going by the ones
+## rendered on this computer before; -1 when none has been.
+static func seconds_for(engine: String, quality: String, size: Vector2i) -> float:
+	var known: Variant = GnHost.get_setting("render_times", {})
+	var key := "%s/%s" % [engine, quality]
+	if not known is Dictionary or not known.has(key):
+		return -1.0
+	var k: Dictionary = known[key]
+	return float(k.fixed) + float(k.per_mp) * size.x * size.y / 1.0e6
+
+
+# What a finished picture says about how long the next will take: writing the
+# scene and starting the engine cost the same whatever the size.
+static func _learn(engine: String, quality: String, size: Vector2i, seconds: float) -> void:
+	var known: Variant = GnHost.get_setting("render_times", {})
+	var all: Dictionary = known.duplicate(true) if known is Dictionary else {}
+	var key := "%s/%s" % [engine, quality]
+	var fixed := minf(seconds * 0.3, 12.0)
+	var per := (seconds - fixed) / maxf(size.x * size.y / 1.0e6, 0.01)
+	if all.has(key):
+		fixed = lerpf(float(all[key].fixed), fixed, 0.5)
+		per = lerpf(float(all[key].per_mp), per, 0.5)
+	all[key] = {"fixed": snappedf(fixed, 0.1), "per_mp": snappedf(per, 0.01)}
+	GnHost.set_setting("render_times", all)
 
 
 # Eevee and Cycles: the result in the page's words.
@@ -424,30 +498,36 @@ func _render_all() -> void:
 
 
 func _render() -> void:
-	var cams := GnCameras.cameras()
-	var cam := cams[_camera.selected] if _camera.selected >= 0 and _camera.selected < cams.size() else null
+	var cam := _selected_camera()
 	if cam == null:
 		return
+	var size: Vector2i = GnRender.SIZES[_size.get_item_text(_size.selected)]
 	if _photoreal() and GnPhotoreal.unsupported(cam) == "":
-		var size: Vector2i = GnRender.SIZES[_size.get_item_text(_size.selected)]
+		var eng := _engine()
+		var quality: String = GnPhotoreal.quality_of(eng)
 		_busy(true)
-		var r: Dictionary = await GnPhotoreal.render_stills([cam], size, _engine(), GnPhotoreal.quality_of(_engine()), self, _say)
+		var r: Dictionary = await GnPhotoreal.render_stills([cam], size, eng, quality, self, _say)
+		var took := (Time.get_ticks_msec() - _began) / 1000.0
 		_busy(false)
 		_report(r, "render")
+		if r.state == "done" and not r.paths.is_empty():
+			_learn(eng, quality, size, took)
+			rendered.emit(str(r.paths[0]), took)
 		return
 	if _photoreal():
-		_result.text = GnPhotoreal.unsupported(cam) + " Rendering it in real time."
+		_say(GnPhotoreal.unsupported(cam) + " Rendering it in real time.")
 		await get_tree().create_timer(1.5).timeout
-	_button.disabled = true
-	_result.text = "Rendering…"
-	var size: Vector2i = GnRender.SIZES[_size.get_item_text(_size.selected)]
+	_busy(true)
+	_say("Rendering…")
 	var path: String = await GnRender.render(cam, size, self, _samples() >= 0, Viewport.DEBUG_DRAW_DISABLED, false, maxi(_samples(), 0))
-	_button.disabled = false
+	var took := (Time.get_ticks_msec() - _began) / 1000.0
+	_busy(false)
 	if path == "":
 		_result.text = "The render failed. See the %s panel." % GnHost.log_panel()
 		return
 	_last_path = path
 	_result.text = "Saved %s" % GnUi.shown(path)
+	rendered.emit(path, took)
 
 
 func _samples() -> int:

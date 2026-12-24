@@ -13,11 +13,18 @@ const GnMeasure := preload("res://addons/genesis/core/gn_measure.gd")
 const GnScene := preload("res://addons/genesis/core/gn_scene.gd")
 const GnHost := preload("res://addons/genesis/core/gn_host.gd")
 const GnModelImport := preload("res://addons/genesis/core/gn_model_import.gd")
+const P := preload("res://addons/genesis/ui/gn_palette.gd")
 
 ## Units a model may have been made in, as the import scale to metres.
 const UNITS := {"Metres": 1.0, "Centimetres": 0.01, "Millimetres": 0.001, "Inches": 0.0254, "Feet": 0.3048}
 const YOURS := "Your own"
+const RECENT := "Recent"
 const THUMB := 72
+## Each kind of thing's icon, for its button.
+const ICONS := {"All": "layout_grid", RECENT: "history", YOURS: "star", "architecture": "kind_building", "furniture": "kind_furniture",
+	"lighting": "kind_lighting", "people": "kind_person", "trees": "kind_tree", "plants": "kind_tree", "grass": "kind_grass",
+	"vehicles": "kind_vehicle", "boats": "kind_boat", "aircraft": "kind_aircraft", "animals": "kind_animal", "props": "kind_props",
+	"av": "kind_av", "audio": "kind_speaker", "control": "kind_control", "staging": "kind_stage"}
 
 var _search: LineEdit
 var _category: OptionButton
@@ -29,6 +36,10 @@ var _card_text: Label
 var _place_button: Button
 var _assets: Array = []
 var _shown: Array = []
+var _find_row: Control
+var _kinds := {}                    # kind of thing -> its button (the program)
+var _found: Label
+var _picture: TextureRect
 var _line: Button
 var _spacing: HSlider
 var _facing: OptionButton
@@ -55,15 +66,17 @@ func _init() -> void:
 	_search = LineEdit.new()
 	_search.placeholder_text = "Search the library"
 	_search.clear_button_enabled = true
-	_search.right_icon = GnIcons.tinted("search", 14, Color("#7d8590"))
+	_search.right_icon = GnIcons.tinted("search", 14, P.DIM)
 	_search.text_changed.connect(func(_t): _fill())
 	add_child(_search)
 	var find := HBoxContainer.new()
+	_find_row = find
 	add_child(find)
 	var show := Label.new()
 	show.text = "Show"
 	find.add_child(show)
 	var filters: Array = ["All"] + GnAssets.CATEGORIES.map(func(c): return c.capitalize())
+	filters.append(RECENT)
 	if GnAssets.user_library_dir() != "":
 		filters.append(YOURS)
 	_category = OptionButton.new()
@@ -94,9 +107,19 @@ func _init() -> void:
 	_card = PanelContainer.new()
 	_card.theme_type_variation = &"Card"
 	_card.visible = false
+	var about := HBoxContainer.new()
+	about.add_theme_constant_override("separation", 12)
+	_card.add_child(about)
+	_picture = TextureRect.new()
+	_picture.custom_minimum_size = Vector2(76, 76)
+	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_picture.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	about.add_child(_picture)
 	var words := VBoxContainer.new()
 	words.add_theme_constant_override("separation", 2)
-	_card.add_child(words)
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	about.add_child(words)
 	_card_title = Label.new()
 	_card_title.theme_type_variation = &"ValueLabel"
 	_card_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -107,30 +130,70 @@ func _init() -> void:
 	_card_text.custom_minimum_size.x = 160
 	words.add_child(_card_text)
 	add_child(_card)
-	_place_button = GnUi.primary(self, "Place in the scene", _place, "crosshair")
+	_place_button = GnUi.primary(self, "Put it in the scene", _place, "crosshair")
 	_place_button.disabled = true
 	_place_button.tooltip_text = "Then click where it goes in the 3D view. R turns it; Shift + click places another; Esc stops."
-	_info = GnUi.note(self, "Pick one, then Place and click where it goes, or drag it into the 3D view.")
+	_info = GnUi.note(self, "Pick one, then click where it goes in the 3D view. Or drag it there.")
 
 	if GnAssets.user_library_dir() != "":
-		GnUi.heading(self, "Your own models")
-		GnUi.note(self, "Add models of your own (GLB, glTF, FBX, OBJ, .blend, IFC, USD, Collada, 3DS and more) to a library every project can use: furniture, people, plants (they can be painted in Landscape), vehicles. Say what each may be used under; the licence travels with it. A project gets its own copy of what it uses.")
-		var own := GnUi.row(self)
+		var mine := GnUi.section(self, "Add models of your own", "Furniture, people, plants: a library every project can use")
+		GnUi.note(mine, "GLB, glTF, FBX, OBJ, .blend, IFC, USD, Collada, 3DS and more. Say what each may be used under; the licence travels with it. Plants can be painted (Nature). A project gets its own copy of what it uses.")
+		var own := GnUi.row(mine)
 		GnUi.fill(GnUi.button(own, "Add a model…", _add_own, "add"))
 		GnUi.fill(GnUi.button(own, "Remove it", _remove_own, "trash"))
-		GnUi.button(self, "Open your library folder", func():
+		GnUi.button(mine, "Open your library folder", func():
 			DirAccess.make_dir_recursive_absolute(GnAssets.user_library_dir())
 			OS.shell_open(GnAssets.user_library_dir()), "folder_open")
 
-	GnUi.heading(self, "Place along a line")
-	GnUi.note(self, "Pick something above, then click the start and the end of the line in the 3D view.")
-	_spacing = GnUi.slider(self, "Every", 0.3, 30.0, 0.1, func(v): if measure: measure.line_spacing = v,
+	var along := GnUi.section(self, "Place many along a line", "Bollards, lamp posts, trees: one every few metres")
+	GnUi.note(along, "Pick something, then click the start and the end of the line in the 3D view.")
+	_spacing = GnUi.slider(along, "Every", 0.3, 30.0, 0.1, func(v): if measure: measure.line_spacing = v,
 		func(v): return "%.1f m" % v)
 	GnUi.show_value(_spacing, 5.0)
-	_facing = GnUi.option(self, "Facing", ["Along the line", "Across the line", "Random"],
+	_facing = GnUi.option(along, "Facing", ["Along the line", "Across the line", "Random"],
 		func(t): if measure: measure.line_facing = {"Along the line": "along", "Across the line": "across"}.get(t, "random"))
-	_line = GnUi.button(self, "Start placing along a line", _toggle_line, "route")
+	_line = GnUi.button(along, "Start placing along a line", _toggle_line, "route")
 	_line.toggle_mode = true
+
+
+## The pictures, for the tray under the 3D view, with the search; what stays
+## on the page is the kinds of thing, as buttons, and the one that is picked.
+func lend_tray() -> Dictionary:
+	_find_row.visible = false
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 4)
+	grid.add_theme_constant_override("v_separation", 3)
+	var group := ButtonGroup.new()
+	for i in _category.item_count:
+		var kind := _category.get_item_text(i)
+		var b := Button.new()
+		b.text = {"Av": "AV gear", "Architecture": "Buildings", "Audio": "Sound", "Control": "Desks", "Lighting": "Lights"}.get(kind, kind)
+		b.icon = GnIcons.tinted(ICONS.get(kind, ICONS.get(kind.to_lower(), "kind_model")), 16,
+			P.of_kind(ICONS.get(kind, ICONS.get(kind.to_lower(), "kind_model"))))
+		b.theme_type_variation = &"SegmentButton"
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.toggle_mode = true
+		b.button_group = group
+		b.focus_mode = Control.FOCUS_NONE
+		b.clip_text = true
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(func():
+			_category.select(i)
+			_fill())
+		grid.add_child(b)
+		_kinds[kind] = b
+	add_child(grid)
+	move_child(grid, 0)
+	_kinds["All"].set_pressed_no_signal(true)
+	_list.fixed_icon_size = Vector2i(88, 88)
+	_list.fixed_column_width = 116
+	_list.max_text_lines = 1
+	_search.custom_minimum_size.x = 220
+	_search.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
+	_found = Label.new()
+	_found.theme_type_variation = &"SmallLabel"
+	return {"title": "Library", "list": _list, "head": [_found, _search]}
 
 
 # Dragging a model out of the grid: what is dragged, and a picture of it.
@@ -139,8 +202,11 @@ func _drag_asset(at: Vector2) -> Variant:
 	if i < 0 or i >= _shown.size():
 		return null
 	_list.select(i)
+	_dragging = true
 	_describe(i)
+	_dragging = false
 	var a = _shown[i]
+	_remember(a.path)
 	var tag := PanelContainer.new()
 	tag.theme_type_variation = &"Card"
 	var row := HBoxContainer.new()
@@ -186,12 +252,22 @@ func refresh() -> void:
 func _fill() -> void:
 	_list.clear()
 	_shown.clear()
-	var want := _category.get_item_text(maxi(_category.selected, 0)).to_lower()
+	var kind := _category.get_item_text(maxi(_category.selected, 0))
+	var want := kind.to_lower()
 	var q := _search.text.strip_edges().to_lower()
-	for a in _assets:
+	var from := _assets
+	if kind == RECENT:
+		# The ones used last, the newest first.
+		var by_path := {}
+		for a in _assets:
+			by_path[a.path] = a
+		from = recent().filter(func(p): return by_path.has(p)).map(func(p): return by_path[p])
+	for a in from:
 		if want == YOURS.to_lower():
 			if not a.user:
 				continue
+		elif kind == RECENT:
+			pass
 		elif want != "all" and a.category != want:
 			continue
 		if q != "" and not (q in a.name.to_lower() or q in a.category or q in a.label().to_lower()):
@@ -202,6 +278,11 @@ func _fill() -> void:
 		_shown.append(a)
 		if _thumbs.has(a.path) and _thumbs[a.path]:
 			_list.set_item_icon(i, _thumbs[a.path])
+	for k in _kinds:
+		(_kinds[k] as Button).set_pressed_no_signal(k == kind)
+	if _found:
+		_found.text = "%d" % _shown.size() if not _shown.is_empty() else ("Nothing here called “%s”. Look in Get more." % q if q != "" else
+			("Nothing placed yet." if kind == RECENT else "Nothing of this kind yet. Look in Get more, or add your own."))
 	# Thumbnails load and render the model, so they come in the background, a
 	# few a frame, rather than freezing the editor for a whole library.
 	_fill_generation += 1
@@ -220,7 +301,7 @@ func _fill_icons(generation: int) -> void:
 			return  # the list was rebuilt, or the page closed; start over then
 		var path: String = _shown[i].path
 		if not _thumbs.has(path):
-			var icon: Texture2D = await _thumbnail(path)
+			var icon: Texture2D = await thumbnail(path)
 			if icon and i < _list.item_count:
 				_list.set_item_icon(i, icon)
 			done += 1
@@ -233,7 +314,7 @@ func _fill_icons(generation: int) -> void:
 # mesh; once per session (and kept on disk by the host).
 static var _thumbs := {}
 
-static func _thumbnail(path: String) -> Texture2D:
+static func thumbnail(path: String) -> Texture2D:
 	if _thumbs.has(path):
 		return _thumbs[path]
 	# Not while the editor imports (see above), and not remembered, so it is
@@ -274,9 +355,30 @@ func _describe(index: int) -> void:
 	_card_text.text = "%s%s\n%s%s%s" % ["Your own · " if a.user else "", a.category.capitalize(),
 		a.license.get("license", "?"), (", by " + author) if author != "" else "",
 		("\n" + str(a.license.get("attribution", ""))) if str(a.license.get("attribution", "")) != "" else ""]
+	_picture.texture = _list.get_item_icon(index)
+	_picture.visible = _picture.texture != null
 	_card.visible = true
 	_place_button.disabled = false
 	_place_button.text = "Place %s" % a.label()
+	# In the program one click takes it up: it follows the mouse until it is put down.
+	if not _kinds.is_empty() and not _dragging:
+		_place()
+
+
+var _dragging := false
+
+
+## The library models used last, the newest first (their paths).
+static func recent() -> Array:
+	var r: Variant = GnHost.get_setting("recent_assets", [])
+	return r if r is Array else []
+
+
+static func _remember(path: String) -> void:
+	var list := recent().duplicate()
+	list.erase(path)
+	list.push_front(path)
+	GnHost.set_setting("recent_assets", list.slice(0, 40))
 
 
 func _place() -> void:
@@ -285,6 +387,7 @@ func _place() -> void:
 		_info.text = "Pick something first."
 		return
 	var a = _shown[picked[0]]
+	_remember(a.path)
 	# Follows the mouse until clicked, where the host can; else straight in.
 	if not GnHost.start_placing(a.path, a.category, a.label()):
 		GnPlacement.place(a.path, a.category)
@@ -356,7 +459,7 @@ func _build_details() -> void:
 	_d_credit = _field(box, "Credit line, if needed")
 	_d_error = Label.new()
 	_d_error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_d_error.add_theme_color_override("font_color", Color(1.0, 0.6, 0.45))
+	_d_error.theme_type_variation = &"ErrorLabel"
 	box.add_child(_d_error)
 	_details.confirmed.connect(_add_details)
 	GnHost.dialog_parent().add_child(_details)
@@ -401,10 +504,12 @@ func add_own(file: String, category: String, label: String, record: Dictionary, 
 	_assets = GnAssets.scan().assets
 	_category.select(_category.item_count - 1 if GnAssets.user_library_dir() != "" else 0)
 	_fill()
+	_dragging = true
 	for i in _shown.size():
 		if _shown[i].path == r.path:
 			_list.select(i)
 			_describe(i)
+	_dragging = false
 	_info.text = "Added %s to your library. Place it like any other model%s." % [label.strip_edges(),
 		"; it can also be painted in Landscape" if category in ["trees", "plants", "grass"] else ""]
 	return r

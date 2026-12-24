@@ -12,6 +12,7 @@ extends RefCounted
 signal changed
 
 var _ur := UndoRedo.new()
+var _moved := 0                     # commits, undos and redos so far
 
 
 func _notification(what: int) -> void:
@@ -71,17 +72,28 @@ func add_undo_reference(object: Object) -> void:
 
 func commit_action(execute := true) -> void:
 	_ur.commit_action(execute)
-	changed.emit()
+	_announce()
 
 
 func undo() -> void:
 	_ur.undo()
-	changed.emit()
+	_announce()
 
 
 func redo() -> void:
 	_ur.redo()
+	_announce()
+
+
+func _announce() -> void:
+	_moved += 1
 	changed.emit()
+
+
+## How often the scene has changed so far, undo and redo counted too. Something
+## drawn from the scene is out of date when this has moved on.
+func steps_done() -> int:
+	return _moved
 
 
 func has_undo() -> bool:

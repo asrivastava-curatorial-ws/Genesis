@@ -12,6 +12,7 @@ const GnPlacement := preload("res://addons/genesis/core/gn_placement.gd")
 const Terrain := preload("res://addons/genesis/set/gn_terrain.gd")
 const WaterBody := preload("res://addons/genesis/set/gn_water_body.gd")
 const GnHost := preload("res://addons/genesis/core/gn_host.gd")
+const PageAssets := preload("res://addons/genesis/ui/page_assets.gd")
 
 const PAINTABLE := ["grass", "plants", "trees"]
 
@@ -35,11 +36,12 @@ var _ground: OptionButton
 var _paint_strength: HSlider
 var _strength: HSlider
 var _assets: Array = []
+var _plants: ItemList               # the plants as pictures, for the tray
 
 
 func _init() -> void:
 	name = "Landscape"
-	GnUi.note(self, "Drag in the 3D view to paint. Hold Shift to erase. Each stroke is one undo.")
+	GnUi.note(self, "Pick a plant below, then drag on the ground to paint. Shift takes plants away. Each stroke is one undo.")
 	_mode = GnUi.option(self, "Brush", ["Paint plants", "Raise ground", "Lower ground", "Smooth ground", "Flatten ground",
 		"Paint the ground", "Wipe the ground"], func(t): _set_mode(t))
 	_asset = GnUi.option(self, "Plant", [], func(_t): _choose())
@@ -56,41 +58,96 @@ func _init() -> void:
 	# is logarithmic: log10 of copies per square metre.
 	_density = GnUi.slider(self, "Density", -2.0, 1.5, 0.05,
 		func(v): brush.density = pow(10.0, v), _per_m2)
-	GnUi.heading(self, "Variation")
-	_scale_min = GnUi.slider(self, "Smallest", 0.3, 2.0, 0.05,
+	var vary := GnUi.section(self, "Size and variety", "How different one plant is from the next")
+	_scale_min = GnUi.slider(vary, "Smallest", 0.3, 2.0, 0.05,
 		func(v): brush.scale_range.x = minf(v, brush.scale_range.y), func(v): return "%d%%" % int(v * 100))
-	_scale_max = GnUi.slider(self, "Largest", 0.3, 2.0, 0.05,
+	_scale_max = GnUi.slider(vary, "Largest", 0.3, 2.0, 0.05,
 		func(v): brush.scale_range.y = maxf(v, brush.scale_range.x), func(v): return "%d%%" % int(v * 100))
 	_turn = CheckBox.new()
 	_turn.text = "Random rotation"
 	_turn.button_pressed = true
 	_turn.toggled.connect(func(on): brush.random_turn = on)
-	add_child(_turn)
+	vary.add_child(_turn)
 	_surfaces = CheckBox.new()
 	_surfaces.text = "Paint on any surface"
 	_surfaces.tooltip_text = "Terrain, roofs and planters too, not only the ground"
 	_surfaces.toggled.connect(func(on): brush.on_surfaces = on)
-	add_child(_surfaces)
-	_strength = GnUi.slider(self, "Sculpt strength", 0.02, 2.0, 0.01,
+	vary.add_child(_surfaces)
+	_strength = GnUi.slider(vary, "Sculpt strength", 0.02, 2.0, 0.01,
 		func(v): brush.sculpt_strength = v, func(v): return "%.2f m" % v)
-	_paint_strength = GnUi.slider(self, "Paint strength", 0.05, 1.0, 0.01,
+	_paint_strength = GnUi.slider(vary, "Paint strength", 0.05, 1.0, 0.01,
 		func(v): brush.paint_strength = v, func(v): return "%d%%" % int(v * 100))
-	_count = GnUi.note(self, "")
+	_count = GnUi.note(vary, "")
 	_ground.get_parent().visible = false
 	_paint_strength.get_parent().visible = false
 	# Many things at once, set out by a drawn line.
-	GnUi.heading(self, "Rows and fills")
-	GnUi.note(self, "An avenue of trees, lamp posts down a street, cars parked along a kerb; a wood, a crowd in a square. Draw a line (click points, Enter to finish); then in Properties say what is spread, how far apart, and whether along the line or inside it.")
+	var rows := GnUi.section(self, "Rows and fills", "A row of trees, a hedge, parked cars, a wood")
+	GnUi.note(rows, "An avenue of trees, lamp posts down a street, cars parked along a kerb; a wood, a crowd in a square. Draw a line (click points, Enter to finish); then in Properties say what is spread, how far apart, and whether along the line or inside it.")
 	var srow := HFlowContainer.new()
 	GnUi.button(srow, "Draw a spread", func(): GnHost.start_tool("draw_spread"), "scatter")
-	add_child(srow)
+	rows.add_child(srow)
 
-	GnUi.heading(self, "Terrain and water")
-	GnUi.button(self, "Add terrain", _add_terrain, "kind_terrain").tooltip_text = "Ground you can shape and paint; it replaces the flat ground"
+	var land := GnUi.section(self, "Terrain and water", "Ground with hills, ponds, a river, the sea", true)
+	GnUi.button(land, "Add terrain", _add_terrain, "kind_terrain").tooltip_text = "Ground you can shape and paint; it replaces the flat ground"
 	var row := HBoxContainer.new()
 	for k in ["Pond", "Pool", "River", "Ocean"]:
 		GnUi.button(row, k, _add_water.bind(k))
-	add_child(row)
+	land.add_child(row)
+
+
+## The plants as pictures, for the tray under the 3D view: a click on one
+## takes it up and starts painting with it.
+func lend_tray() -> Dictionary:
+	_plants = ItemList.new()
+	_plants.icon_mode = ItemList.ICON_MODE_TOP
+	_plants.fixed_icon_size = Vector2i(88, 88)
+	_plants.fixed_column_width = 116
+	_plants.max_columns = 0
+	_plants.same_column_width = true
+	_plants.max_text_lines = 1
+	_plants.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_plants.item_selected.connect(func(i):
+		_asset.select(i)
+		GnUi.select_text(_mode, "Paint plants")
+		_set_mode("Paint plants")
+		_choose()
+		if not _paint.button_pressed and not _paint.disabled:
+			_paint.button_pressed = true)
+	add_child(_plants)
+	_fill_plants()
+	var tip := Label.new()
+	tip.text = "Pick a plant, then drag on the ground"
+	tip.theme_type_variation = &"SmallLabel"
+	return {"title": "Plants to paint", "list": _plants, "head": [tip]}
+
+
+var _filled_with := ""
+
+func _fill_plants() -> void:
+	if _plants == null:
+		return
+	var what := ",".join(_assets.map(func(a): return a.path))
+	if what == _filled_with:
+		return
+	_filled_with = what
+	_plants.clear()
+	for a in _assets:
+		_plants.add_item(a.label())
+	var list := _assets.duplicate()
+	for i in list.size():
+		var icon: Texture2D = await PageAssets.thumbnail(list[i].path)
+		if not is_inside_tree() or what != _filled_with:
+			return
+		if icon and i < _plants.item_count:
+			_plants.set_item_icon(i, icon)
+
+
+## Puts the brush down.
+func stop_painting() -> void:
+	if _paint.button_pressed:
+		_paint.button_pressed = false
+	elif brush:
+		brush.active = false
 
 
 func refresh() -> void:
@@ -104,6 +161,7 @@ func refresh() -> void:
 		_asset.select(0)
 	if brush and brush.asset_path == "" and not _assets.is_empty():
 		_choose()
+	_fill_plants()
 	var total := 0
 	var root := GnScene.root()
 	if root:

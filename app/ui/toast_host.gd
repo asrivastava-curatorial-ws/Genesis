@@ -10,13 +10,7 @@ const GnUi := preload("res://addons/genesis/ui/gn_ui.gd")
 
 const SHOW_SECONDS := 5.0
 const MAX_SHOWN := 5
-## Each kind's icon and colour, as VSCodium marks its notifications.
-const KINDS := {
-	NotifyService.Kind.INFO: ["info", Color("#2f81f7")],
-	NotifyService.Kind.SUCCESS: ["success", Color("#3fb950")],
-	NotifyService.Kind.WARNING: ["warning", Color("#d29922")],
-	NotifyService.Kind.ERROR: ["error", Color("#f85149")],
-}
+const P := preload("res://addons/genesis/ui/gn_palette.gd")
 
 var _column: VBoxContainer
 
@@ -32,7 +26,7 @@ func _init() -> void:
 	_column.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_column.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_column.offset_right = -16
-	_column.offset_bottom = -36
+	_column.offset_bottom = -42
 	add_child(_column)
 
 
@@ -47,29 +41,28 @@ func _exit_tree() -> void:
 
 func show_note(note: Dictionary) -> void:
 	var card := PanelContainer.new()
+	var look := _look_of(note.kind)
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#161b22")
-	style.border_color = Color("#30363d")
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(6)
-	style.content_margin_left = 12
+	style.bg_color = P.RAISED
+	style.border_color = look[1]
+	style.border_width_left = 3
+	style.set_corner_radius_all(9)
+	style.content_margin_left = 14
 	style.content_margin_right = 6
 	style.content_margin_top = 10
 	style.content_margin_bottom = 10
-	style.shadow_color = Color("#010409cc")
+	style.shadow_color = Color(P.SHADOW, 0.5)
 	style.shadow_size = 12
 	style.shadow_offset = Vector2(0, 4)
 	card.add_theme_stylebox_override("panel", style)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	card.add_child(row)
-	var kind: Array = KINDS[note.kind]
 	var mark := TextureRect.new()
-	mark.texture = GnIcons.get_icon(kind[0], 16)
-	mark.modulate = kind[1]
+	mark.texture = GnIcons.tinted(look[0], 18, look[1])
 	mark.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	mark.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-	mark.custom_minimum_size = Vector2(16, 18)
+	mark.custom_minimum_size = Vector2(18, 20)
 	row.add_child(mark)
 	var words := VBoxContainer.new()
 	words.add_theme_constant_override("separation", 4)
@@ -103,12 +96,24 @@ func show_note(note: Dictionary) -> void:
 		get_tree().create_timer(SHOW_SECONDS).timeout.connect(_dismiss.bind(card))
 
 
+# Each kind's icon and colour.
+static func _look_of(kind: int) -> Array:
+	match kind:
+		NotifyService.Kind.SUCCESS:
+			return ["success", P.GOOD]
+		NotifyService.Kind.WARNING:
+			return ["warning", P.WARN]
+		NotifyService.Kind.ERROR:
+			return ["error", P.BAD]
+	return ["info", P.ACCENT]
+
+
 # Paths in a message read relative to the project, or to the home folder.
 static func _readable(s: String) -> String:
 	var project: String = App.projects.folder if App.projects and App.projects.is_open() else ""
 	if project != "":
 		s = s.replace(project.simplify_path() + "/", "")
-	var home := OS.get_environment("HOME")
+	var home := OS.get_environment("USERPROFILE" if OS.get_name() == "Windows" else "HOME").replace("\\", "/")
 	if home != "":
 		s = s.replace(home + "/", "~/")
 	return s

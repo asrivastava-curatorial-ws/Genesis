@@ -18,25 +18,50 @@ func _init(file := "user://settings.json") -> void:
 	_data = defaults()
 
 
+## Every setting there is, with its first value. A setting that is not here is
+## forgotten when the program closes; one whose first value is an empty group
+## keeps whatever was put in it.
 static func defaults() -> Dictionary:
 	return {
 		"schema": SCHEMA,
+		# How the program looks: night, contrast or day; its typeface; its size.
+		"palette": "night",
+		"typeface": "JetBrains Mono",
 		"ui_scale": 1.0,
+		"show_everything": false,
 		"recent_projects": [],
 		"projects_dir": "",
 		"blender_path": "",
+		"system_file_dialogs": true,
+		"files": {},                 # the folder each kind of file was picked from last
 		# Eevee and Cycles: which renderer the Render and Movie pages use, the
 		# quality per engine, and the device Cycles renders on.
 		"renderer": "godot",
+		"photoreal_engine": "cycles",
 		"render_quality": {"eevee": "Good", "cycles": "Good"},
+		"render_caustics": false,
 		"render_device": "auto",
 		"render_engine_path": "",
-		"view_quality": "balanced",
+		"render_times": {},          # how long pictures take on this computer, by engine and quality
+		"view_quality": "auto",
+		"graphics": {},              # what the graphics check found last
+		"recent_assets": [],
+		"library_dir": "",
+		"library": {},               # how far the asset library has been fetched
+		"guide": {"done": [], "hidden": false, "seen": false},
 		"osc_listen": false,
 		"osc_port": 9000,
-		"layout": {"panel_offset": -60, "console_offset": -60, "console_visible": false, "panel_visible": true},
+		"layout": {
+			"pages_visible": true, "scene_visible": true, "tray_visible": true, "console_visible": false, "timeline_visible": false,
+			"pages_offset": 24, "panel_offset": -36, "tray_offset": -44, "scene_offset": 0, "grid": true,
+		},
 		"window": {"maximized": false, "width": 0, "height": 0, "x": 0, "y": 0},
 	}
+
+
+## Whether there is such a setting ("files/last/model" is in the group "files").
+func knows(key: String) -> bool:
+	return defaults().has(key.get_slice("/", 0))
 
 
 ## A JSON file's contents, or null when it cannot be read. Quiet: a damaged
@@ -77,7 +102,10 @@ func _merge(into: Dictionary, from: Dictionary) -> void:
 		var have: Variant = into[k]
 		var got: Variant = from[k]
 		if have is Dictionary and got is Dictionary:
-			_merge(have, got)
+			if (have as Dictionary).is_empty():
+				into[k] = got
+			else:
+				_merge(have, got)
 		elif have is int and got is float and is_equal_approx(got, roundf(got)):
 			into[k] = int(got)
 		elif have is float and (got is float or got is int):

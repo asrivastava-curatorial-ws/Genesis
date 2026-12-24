@@ -64,6 +64,15 @@ static func _locate() -> Dictionary:
 	return {"kind": "", "path": "", "version": "", "label": ""}
 
 
+## The engine's program, if one seems to be there: a quick look at the files,
+## without starting it. "" when there is none.
+static func at_hand() -> String:
+	for p in [str(GnHost.get_setting("render_engine_path", "")), OS.get_environment("ORIEL_ENGINE")]:
+		if p != "" and FileAccess.file_exists(p):
+			return p
+	return bundled_python()
+
+
 ## The Python beside the program that carries Blender's engines, or "".
 static func bundled_python() -> String:
 	var base := OS.get_executable_path().get_base_dir().path_join("engine")

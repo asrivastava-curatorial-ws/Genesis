@@ -84,6 +84,16 @@ func _init() -> void:
 	_changed_source()
 
 
+## The results, for the tray under the 3D view.
+func lend_tray() -> Dictionary:
+	_list.fixed_column_width = 124
+	_list.max_text_lines = 1
+	var tip := Label.new()
+	tip.text = "What you find shows here; a click picks it, the button on the page fetches it"
+	tip.theme_type_variation = &"SmallLabel"
+	return {"title": "Found", "list": _list, "head": [tip]}
+
+
 func refresh() -> void:
 	_update_blendkit()
 	# What the starter-pack script downloaded while the program was closed.

@@ -34,13 +34,76 @@ var _big_note: Label
 var _layer_list: VBoxContainer
 var measure: GnMeasure
 var _link: Label
+var _find_blender: Button
 var _link_on: CheckBox
 
 
 func _init() -> void:
 	name = "Scene"
-	# The page header already says SCENE: this section starts another one.
-	GnUi.heading(self, "Another scene")
+	_setup_button = GnUi.button(self, "Add sun, sky and ground", _set_up, "sun")
+	GnUi.primary(self, "Bring in a building…", _pick_building, "download").tooltip_text = "GLB, glTF, FBX, OBJ, .blend, IFC, USD, Collada, 3DS, STL… You can also drop the file onto the 3D view."
+	_message = GnUi.note(self, "")
+	_link_on = CheckBox.new()
+	_link_on.text = "Follow the file: bring it in again when it changes"
+	_link_on.button_pressed = true
+	_link_on.toggled.connect(func(on): GnLiveLink.enabled = on)
+	add_child(_link_on)
+	_link = GnUi.note(self, "")
+	_blender = GnUi.note(self, "")
+	_find_blender = GnUi.button(self, "Find Blender…", _pick_blender, "folder_search")
+
+	var site := GnUi.section(self, "The real neighbourhood", "Buildings, roads, parks and the ground of the real place, from OpenStreetMap")
+	GnUi.note(site, "The real neighbourhood from OpenStreetMap: buildings, roads, parks and water, on the real ground.")
+	_address = LineEdit.new()
+	_address.placeholder_text = "Address or place"
+	_address.text_submitted.connect(func(_t): _bring_site())
+	site.add_child(_address)
+	_radius = GnUi.slider(site, "Area", 100.0, 800.0, 25.0, func(_v): pass, func(v): return "%d m around" % int(v))
+	GnUi.show_value(_radius, 300.0)
+	_ground = CheckBox.new()
+	_ground.text = "The real ground (hills and slopes)"
+	_ground.button_pressed = true
+	site.add_child(_ground)
+	_photo = CheckBox.new()
+	_photo.text = "Aerial photograph (2 m a pixel in the US, 10 m elsewhere)"
+	_photo.button_pressed = true
+	site.add_child(_photo)
+	_site_button = GnUi.button(site, "Bring in the neighbourhood", _bring_site, "globe")
+	GnUi.button(site, "Bring in an OpenStreetMap file…", _pick_site_file, "file_plus")
+	_site_status = GnUi.note(site, "")
+
+	_status = GnUi.note(self, "")
+	_status.visible = false
+
+	var tape := GnUi.section(self, "Measure", "A tape measure in the 3D view")
+	GnUi.note(tape, "Click two points in the 3D view; a dimension stays there. Right-click or Esc starts again.")
+	_measure_button = GnUi.button(tape, "Start measuring", _toggle_measure, "ruler")
+	_measure_button.toggle_mode = true
+
+	# A large scene: how big it is, and ways of carrying it.
+	var big := GnUi.section(self, "Make a heavy scene lighter", "How heavy the scene is, and ways to make it lighter to work in")
+	_big_note = GnUi.note(big, "How many triangles, objects and pictures the scene holds, and what is heaviest.")
+	# (One under another: a row would have to break the longer names.)
+	GnUi.button(big, "Count the scene", _count_scene, "gauge")
+	GnUi.button(big, "Show selection as boxes", func(): _stand_in(true), "kind_model").tooltip_text = "Heavy things as plain boxes in the 3D view while you work around them; every render shows them in full"
+	GnUi.button(big, "…in full again", func(): _stand_in(false))
+	var lods := GnUi.button(big, "Lighten the project's models", _lighten, "layers_2")
+	lods.tooltip_text = "Gives the heavy models this project keeps lighter versions of themselves, which the 3D view draws when they are small on the screen. Models brought in from now on get them by themselves."
+
+	var lay := GnUi.section(self, "Layers", "Show or hide things together: landscaping, furniture, option A")
+	GnUi.note(lay, "Put things on a layer to show or hide them together: landscaping, furniture, option A.")
+	var lrow := HBoxContainer.new()
+	_layer_name = LineEdit.new()
+	_layer_name.placeholder_text = "Layer name"
+	_layer_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lrow.add_child(_layer_name)
+	GnUi.button(lrow, "Put selection on it", _put_on_layer, "layers")
+	lay.add_child(lrow)
+	_layer_list = VBoxContainer.new()
+	lay.add_child(_layer_list)
+
+
+	var more := GnUi.section(self, "Other scenes in this project", "A project can hold several scenes: day and night, option A and option B")
 	var row := HBoxContainer.new()
 	_new_name = LineEdit.new()
 	_new_name.placeholder_text = "Name, e.g. Night"
@@ -48,71 +111,7 @@ func _init() -> void:
 	_new_name.text_submitted.connect(func(_t): _new_scene())
 	row.add_child(_new_name)
 	GnUi.button(row, "New scene", _new_scene, "add")
-	add_child(row)
-
-	GnUi.heading(self, "Building")
-	GnUi.primary(self, "Bring in a building…", _pick_building, "download")
-	_link_on = CheckBox.new()
-	_link_on.text = "Live link: bring in re-exports automatically"
-	_link_on.button_pressed = true
-	_link_on.toggled.connect(func(on): GnLiveLink.enabled = on)
-	add_child(_link_on)
-	_link = GnUi.note(self, "")
-	_blender = GnUi.note(self, "")
-	GnUi.button(self, "Find Blender…", _pick_blender, "folder_search")
-
-	GnUi.heading(self, "Site context")
-	GnUi.note(self, "The real neighbourhood from OpenStreetMap: buildings, roads, parks and water, on the real ground.")
-	_address = LineEdit.new()
-	_address.placeholder_text = "Address or place"
-	_address.text_submitted.connect(func(_t): _bring_site())
-	add_child(_address)
-	_radius = GnUi.slider(self, "Area", 100.0, 800.0, 25.0, func(_v): pass, func(v): return "%d m around" % int(v))
-	GnUi.show_value(_radius, 300.0)
-	_ground = CheckBox.new()
-	_ground.text = "The real ground (hills and slopes)"
-	_ground.button_pressed = true
-	add_child(_ground)
-	_photo = CheckBox.new()
-	_photo.text = "Aerial photograph (2 m a pixel in the US, 10 m elsewhere)"
-	_photo.button_pressed = true
-	add_child(_photo)
-	_site_button = GnUi.button(self, "Bring in the neighbourhood", _bring_site, "globe")
-	GnUi.button(self, "Bring in an OpenStreetMap file…", _pick_site_file, "file_plus")
-	_site_status = GnUi.note(self, "")
-
-	GnUi.heading(self, "World")
-	_setup_button = GnUi.button(self, "Add sun, sky and ground", _set_up, "sun")
-	_status = GnUi.note(self, "")
-	_message = GnUi.note(self, "")
-
-	GnUi.heading(self, "Measure")
-	GnUi.note(self, "Click two points in the 3D view; a dimension stays there. Right-click or Esc starts again.")
-	_measure_button = GnUi.button(self, "Start measuring", _toggle_measure, "ruler")
-	_measure_button.toggle_mode = true
-
-	# A large scene: how big it is, and ways of carrying it.
-	GnUi.heading(self, "A large scene")
-	_big_note = GnUi.note(self, "How many triangles, objects and pictures the scene holds, and what is heaviest.")
-	# (One under another: a row would have to break the longer names.)
-	GnUi.button(self, "Count the scene", _count_scene, "gauge")
-	GnUi.button(self, "Show selection as boxes", func(): _stand_in(true), "kind_model").tooltip_text = "Heavy things as plain boxes in the 3D view while you work around them; every render shows them in full"
-	GnUi.button(self, "…in full again", func(): _stand_in(false))
-	var lods := GnUi.button(self, "Lighten the project's models", _lighten, "layers_2")
-	lods.tooltip_text = "Gives the heavy models this project keeps lighter versions of themselves, which the 3D view draws when they are small on the screen. Models brought in from now on get them by themselves."
-
-	GnUi.heading(self, "Layers")
-	GnUi.note(self, "Put things on a layer to show or hide them together: landscaping, furniture, option A.")
-	var lrow := HBoxContainer.new()
-	_layer_name = LineEdit.new()
-	_layer_name.placeholder_text = "Layer name"
-	_layer_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lrow.add_child(_layer_name)
-	GnUi.button(lrow, "Put selection on it", _put_on_layer, "layers")
-	add_child(lrow)
-	_layer_list = VBoxContainer.new()
-	add_child(_layer_list)
-
+	more.add_child(row)
 
 func refresh() -> void:
 	_refresh_layers()
@@ -122,13 +121,15 @@ func refresh() -> void:
 		"" if GnLiveLink.last_update == "" else " Last update: %s." % GnLiveLink.last_update]
 	var root := GnScene.root()
 	if root == null:
-		_status.text = "Name a scene above and press New scene, or open one from the FileSystem dock." if GnHost.supports("editor") \
-			else "Name a scene above and press New scene."
+		_status.text = "Name a scene below and press New scene, or open one from the FileSystem dock." if GnHost.supports("editor") \
+			else "Name a scene below and press New scene."
 	elif not root is Node3D:
 		_status.text = "This scene isn't 3D. Oriel works in 3D scenes."
 	else:
 		_status.text = "Sun, sky and ground are in." if GnEnvironment.is_set_up() else ""
+	_status.visible = _status.text != "" and not GnEnvironment.is_set_up()
 	_setup_button.disabled = root == null or not root is Node3D or GnEnvironment.is_set_up()
+	_setup_button.visible = not GnEnvironment.is_set_up()
 	# The editor uses its own setting; the program finds Blender itself (the
 	# place set with Find Blender..., then the PATH and the usual places).
 	var blender := str(GnHost.get_setting("blender_path")) if GnHost.supports("editor_import") else GnModelImport.find_blender()
@@ -136,7 +137,7 @@ func refresh() -> void:
 	# whether it is there is checked here, which is quick.
 	var builtin := ""
 	if blender == "" and not GnHost.supports("editor_import"):
-		builtin = load("res://addons/genesis/core/gn_blender.gd").bundled_python()
+		builtin = load("res://addons/genesis/core/gn_blender.gd").at_hand()
 	if blender != "":
 		_blender.text = "Blender is ready for .blend files."
 	elif builtin != "":
@@ -144,6 +145,9 @@ func refresh() -> void:
 	else:
 		_blender.text = "Blender isn't found, so .blend files can't be brought in directly. GLB, FBX and OBJ work without it; install Blender, or tell Oriel where it is with Find Blender…"
 	_blender.tooltip_text = blender if blender != "" else builtin
+	# With the engine built in there is nothing to say and nothing to find.
+	_blender.visible = builtin == "" and blender == ""
+	_find_blender.visible = _blender.visible
 
 
 # A new scene with the world already in it: the scene a user wants in 95% of

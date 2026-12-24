@@ -10,8 +10,10 @@ const GnSun := preload("res://addons/genesis/core/gn_sun.gd")
 const GnWeather := preload("res://addons/genesis/core/gn_weather.gd")
 const GnSky := preload("res://addons/genesis/core/gn_sky.gd")
 const GnHost := preload("res://addons/genesis/core/gn_host.gd")
+const GnMoods := preload("res://addons/genesis/core/gn_moods.gd")
 
 var _controls := {}
+var _moods: OptionButton
 var _real: CheckBox
 var _volumetric: CheckBox
 var _bounce: CheckBox
@@ -31,22 +33,70 @@ var _body: VBoxContainer
 
 func _init() -> void:
 	name = "Environment"
-	_hint = GnUi.note(self, "Add sun, sky and ground on the Scene tab first.")
+	_hint = GnUi.note(self, "This scene has no sun and sky yet: pick a mood of light, or add them on Import.")
 	_body = VBoxContainer.new()
 	add_child(_body)
-	GnUi.heading(_body, "Sun")
+	# The Godot editor's dock has no tray to show the moods in.
+	if GnHost.supports("editor"):
+		_moods = GnUi.option(_body, "Mood", ["Choose…"] + GnMoods.names(), func(t): GnMoods.apply(t); refresh())
 	_controls.time_of_day = GnUi.slider(_body, "Time of day", 5.0, 21.0, 0.25,
 		func(v): GnEnvironment.apply("time_of_day", v), _clock)
 	_controls.heading = GnUi.slider(_body, "Sun direction", -180.0, 180.0, 1.0,
 		func(v): GnEnvironment.apply("heading", v), func(v): return "%+d°" % int(v))
-	_controls.sun_strength = GnUi.slider(_body, "Sun strength", 0.0, 3.0, 0.05,
-		func(v): GnEnvironment.apply("sun_strength", v), func(v): return "%.2f" % v)
+	_controls.exposure = GnUi.slider(_body, "Brightness of the picture", -2.0, 5.0, 0.05,
+		func(v): GnEnvironment.apply("exposure", v), func(v): return "%+.1f EV" % v)
+	_controls.exposure.tooltip_text = "Exposure. A room lit through its windows wants about +3 EV when light bounces (below)."
+	_bounce = CheckBox.new()
+	_bounce.text = "Light bounces (for rooms)"
+	_bounce.tooltip_text = "The sun and the sky light a surface only where they can reach it, and light goes on from surface to surface: a room is lit by its windows, by its lamps and by whatever glows in it, as in Eevee, Cycles and a baked web walkthrough. A room lit by daylight alone is as dark as in life: raise the exposure. In a scene up to some 40 m across the light is worked out again a moment after the scene has changed (the program stands still for a second or a few); a wider scene is lit a simpler way, which glowing surfaces take no part in. Asks more of the graphics card."
+	_bounce.toggled.connect(func(on):
+		if bool(GnEnvironment.value("bounce")) != on:
+			GnEnvironment.apply("bounce", on))
+	_body.add_child(_bounce)
+
+	var sky := GnUi.section(_body, "Sky and clouds", "Which sky, how cloudy, and a sky of your own", true)
+	_controls.sky = GnUi.option(sky, "Sky", GnEnvironment.sky_choices(),
+		func(t): GnEnvironment.apply("sky", t))
+	_controls.cloudiness = GnUi.slider(sky, "Clouds", 0.0, 1.0, 0.01,
+		func(v): GnEnvironment.apply("cloudiness", v), func(v): return "clear" if v < 0.05 else "%d%%" % int(v * 100))
+	_volumetric = CheckBox.new()
+	_volumetric.text = "Clouds with depth"
+	_volumetric.tooltip_text = "Volumetric clouds, lit from where the sun is and carried by the wind, in place of clouds painted on the sky. Asks more of the graphics card. Eevee and Cycles show the same clouds."
+	_volumetric.toggled.connect(func(on):
+		if bool(GnEnvironment.value("volumetric_clouds")) != on:
+			GnEnvironment.apply("volumetric_clouds", on))
+	sky.add_child(_volumetric)
+	if GnHost.user_library_dir() != "":
+		GnUi.button(sky, "Add a sky image…", _add_sky, "image").tooltip_text = "Your own sky: a 360° panorama, twice as wide as high (HDR is best; JPG or PNG work too). The sun goes where the photo's sun is."
+		_sky_note = GnUi.note(sky, "")
+
+	var weather := GnUi.section(_body, "Weather and season", "Rain, snow, wet ground, puddles, wind, the season")
+	_weather = GnUi.option(weather, "Weather", GnWeather.KINDS, func(t): GnWeather.set_value("kind", t))
+	_weather_amount = GnUi.slider(weather, "Heaviness", 0.05, 1.0, 0.01,
+		func(v): GnWeather.set_value("amount", v), func(v): return "%d%%" % int(v * 100))
+	_wet = GnUi.slider(weather, "Wet surfaces", 0.0, 1.0, 0.01,
+		func(v): GnWeather.set_value("wet", v), func(v): return "dry" if v <= 0.0 else "%d%%" % int(v * 100))
+	_wet.tooltip_text = "Everything that faces the sky goes darker and glossy: paving, roofs, cars, a little of the walls"
+	_puddles = GnUi.slider(weather, "Puddles", 0.0, 1.0, 0.01,
+		func(v): GnWeather.set_value("puddles", v), func(v): return "none" if v <= 0.0 else "%d%%" % int(v * 100))
+	_puddles.tooltip_text = "Standing water on whatever is flat, at any height"
+	_snow = GnUi.slider(weather, "Snow lying", 0.0, 1.0, 0.01,
+		func(v): GnWeather.set_value("snow", v), func(v): return "none" if v <= 0.0 else ("patches, %d%%" % int(v * 100) if v < 0.99 else "everywhere"))
+	_snow.tooltip_text = "Snow on the ground, the roofs and the tops of things. Heavy snowfall lays it by itself."
+	_wind = GnUi.slider(weather, "Wind", 0.0, 1.0, 0.01,
+		func(v): GnWeather.set_value("wind", v), func(v): return "still" if v <= 0.0 else ("a breeze" if v < 0.35 else ("windy" if v < 0.7 else "a strong wind")))
+	_wind.tooltip_text = "Trees, plants and grass sway in the view and in films"
+	_wind_heading = GnUi.slider(weather, "Wind from", 0.0, 360.0, 5.0,
+		func(v): GnWeather.set_value("wind_heading", v), func(v): return ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][int(round(v / 45.0)) % 8])
+	_season = GnUi.option(weather, "Season", GnWeather.SEASONS, func(t): GnWeather.set_value("season", t))
+
+	var place := GnUi.section(_body, "The real sun of a place", "Where the sun really stands, by place, date and hour")
 	_real = CheckBox.new()
 	_real.text = "Real sun for a place and date"
 	_real.toggled.connect(func(on): GnEnvironment.apply("real_sun", on); refresh())
-	_body.add_child(_real)
+	place.add_child(_real)
 	_real_box = VBoxContainer.new()
-	_body.add_child(_real_box)
+	place.add_child(_real_box)
 	_place = GnUi.option(_real_box, "Place", ["(custom)"] + GnSun.PLACES.keys(), func(t): _pick_place(t))
 	_controls.latitude = GnUi.slider(_real_box, "Latitude", -66.0, 66.0, 0.001,
 		func(v): GnEnvironment.apply("latitude", v), func(v): return "%.3f°" % v)
@@ -56,60 +106,17 @@ func _init() -> void:
 		func(v): GnEnvironment.apply("utc_offset", v), func(v): return "UTC%+.1f" % v)
 	_controls.day_of_year = GnUi.slider(_real_box, "Date", 1.0, 365.0, 1.0,
 		func(v): GnEnvironment.apply("day_of_year", int(v)), func(v): return GnSun.date_label(int(v)))
-	GnUi.heading(_body, "Sky")
-	_controls.sky = GnUi.option(_body, "Sky", GnEnvironment.sky_choices(),
-		func(t): GnEnvironment.apply("sky", t))
-	if GnHost.user_library_dir() != "":
-		GnUi.note(_body, "Your own sky: a 360° panorama, twice as wide as high (HDR is best; JPG or PNG work too). The sun goes where the photo's sun is.")
-		GnUi.button(_body, "Add a sky image…", _add_sky, "image")
-		_sky_note = GnUi.note(_body, "")
-	_controls.fog = GnUi.slider(_body, "Distance haze", 0.0, 1.0, 0.01,
-		func(v): GnEnvironment.apply("fog", v), func(v): return "%d%%" % int(v * 100))
-	_controls.haze = GnUi.slider(_body, "Stage haze (shows beams)", 0.0, 2.0, 0.01,
-		func(v): GnEnvironment.apply("haze", v), func(v): return "off" if v <= 0.0 else "%d%%" % int(v * 100))
-	_controls.cloudiness = GnUi.slider(_body, "Clouds", 0.0, 1.0, 0.01,
-		func(v): GnEnvironment.apply("cloudiness", v), func(v): return "clear" if v < 0.05 else "%d%%" % int(v * 100))
-	_volumetric = CheckBox.new()
-	_volumetric.text = "Volumetric clouds"
-	_volumetric.tooltip_text = "Clouds with depth, lit from where the sun is and carried by the wind, in place of clouds painted on the sky. Asks more of the graphics card. Eevee and Cycles show the same clouds."
-	_volumetric.toggled.connect(func(on):
-		if bool(GnEnvironment.value("volumetric_clouds")) != on:
-			GnEnvironment.apply("volumetric_clouds", on))
-	_body.add_child(_volumetric)
-	GnUi.heading(_body, "Weather")
-	_weather = GnUi.option(_body, "Weather", GnWeather.KINDS, func(t): GnWeather.set_value("kind", t))
-	_weather_amount = GnUi.slider(_body, "Heaviness", 0.05, 1.0, 0.01,
-		func(v): GnWeather.set_value("amount", v), func(v): return "%d%%" % int(v * 100))
-	_wet = GnUi.slider(_body, "Wet surfaces", 0.0, 1.0, 0.01,
-		func(v): GnWeather.set_value("wet", v), func(v): return "dry" if v <= 0.0 else "%d%%" % int(v * 100))
-	_wet.tooltip_text = "Everything that faces the sky goes darker and glossy: paving, roofs, cars, a little of the walls"
-	_puddles = GnUi.slider(_body, "Puddles", 0.0, 1.0, 0.01,
-		func(v): GnWeather.set_value("puddles", v), func(v): return "none" if v <= 0.0 else "%d%%" % int(v * 100))
-	_puddles.tooltip_text = "Standing water on whatever is flat, at any height"
-	_snow = GnUi.slider(_body, "Snow lying", 0.0, 1.0, 0.01,
-		func(v): GnWeather.set_value("snow", v), func(v): return "none" if v <= 0.0 else ("patches, %d%%" % int(v * 100) if v < 0.99 else "everywhere"))
-	_snow.tooltip_text = "Snow on the ground, the roofs and the tops of things. Heavy snowfall lays it by itself."
-	_wind = GnUi.slider(_body, "Wind", 0.0, 1.0, 0.01,
-		func(v): GnWeather.set_value("wind", v), func(v): return "still" if v <= 0.0 else ("a breeze" if v < 0.35 else ("windy" if v < 0.7 else "a strong wind")))
-	_wind.tooltip_text = "Trees, plants and grass sway in the view and in films"
-	_wind_heading = GnUi.slider(_body, "Wind from", 0.0, 360.0, 5.0,
-		func(v): GnWeather.set_value("wind_heading", v), func(v): return ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][int(round(v / 45.0)) % 8])
-	_season = GnUi.option(_body, "Season", GnWeather.SEASONS, func(t): GnWeather.set_value("season", t))
-	GnUi.heading(_body, "Light")
-	_controls.exposure = GnUi.slider(_body, "Exposure", -2.0, 5.0, 0.05,
-		func(v): GnEnvironment.apply("exposure", v), func(v): return "%+.1f EV" % v)
-	_controls.exposure.tooltip_text = "How bright the picture is. A room lit through its windows wants about +3 EV when light bounces (below)."
-	_controls.ambient = GnUi.slider(_body, "Sky light", 0.0, 2.0, 0.05,
+
+	var fine := GnUi.section(_body, "Strength and haze", "How strong the sun and the sky are, and how hazy the air is")
+	_controls.sun_strength = GnUi.slider(fine, "Sun strength", 0.0, 3.0, 0.05,
+		func(v): GnEnvironment.apply("sun_strength", v), func(v): return "%.2f" % v)
+	_controls.ambient = GnUi.slider(fine, "Sky light", 0.0, 2.0, 0.05,
 		func(v): GnEnvironment.apply("ambient", v), func(v): return "%.2f" % v)
 	_controls.ambient.tooltip_text = "How much light the sky gives. In a closed room lit by lamps or by panes that glow, turn it down: with light that bounces, some of the sky comes through thin walls."
-	_bounce = CheckBox.new()
-	_bounce.text = "Light bounces (for rooms)"
-	_bounce.tooltip_text = "The sun and the sky light a surface only where they can reach it, and light goes on from surface to surface: a room is lit by its windows, by its lamps and by whatever glows in it, as in Eevee, Cycles and a baked web walkthrough. A room lit by daylight alone is as dark as in life: raise the exposure. In a scene up to some 40 m across the light is worked out again a moment after the scene has changed (the program stands still for a second or a few); a wider scene is lit a simpler way, which glowing surfaces take no part in. Asks more of the graphics card."
-	_bounce.toggled.connect(func(on):
-		if bool(GnEnvironment.value("bounce")) != on:
-			GnEnvironment.apply("bounce", on))
-	_body.add_child(_bounce)
-
+	_controls.fog = GnUi.slider(fine, "Distance haze", 0.0, 1.0, 0.01,
+		func(v): GnEnvironment.apply("fog", v), func(v): return "%d%%" % int(v * 100))
+	_controls.haze = GnUi.slider(fine, "Stage haze (shows beams)", 0.0, 2.0, 0.01,
+		func(v): GnEnvironment.apply("haze", v), func(v): return "off" if v <= 0.0 else "%d%%" % int(v * 100))
 
 func refresh() -> void:
 	var ready := GnEnvironment.is_set_up()

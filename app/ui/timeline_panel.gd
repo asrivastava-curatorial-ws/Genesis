@@ -9,6 +9,7 @@ extends PanelContainer
 # "Key the selection" records how the selected objects are now, at this
 # moment; move on, move them, key again, and they travel between the two.
 
+const P := preload("res://addons/genesis/ui/gn_palette.gd")
 const App := preload("res://app/core/app.gd")
 const GnUi := preload("res://addons/genesis/ui/gn_ui.gd")
 const GnIcons := preload("res://addons/genesis/ui/gn_icons.gd")
@@ -23,16 +24,16 @@ const PAD := 10.0
 const RULER_H := 22.0
 const ROW_H := 24.0
 const MIN_SECONDS := 10.0
-const COL_TEXT := Color("#c9d1d9")
-const COL_MUTED := Color("#7d8590")
-const COL_LINE := Color("#30363d")
-const COL_ROW := Color("#161b22")
-const COL_ROW_ALT := Color("#0d1117")
-const COL_CLIP := Color("#1f6feb")
-const COL_TITLE := Color("#8957e5")
-const COL_KEY := Color("#d29922")
-const COL_PLAYHEAD := Color("#f85149")
-const COL_SELECTED := Color("#ffffff")
+var COL_TEXT := P.FG
+var COL_MUTED := P.DIM
+var COL_LINE := P.LINE
+var COL_ROW := P.RAISED
+var COL_ROW_ALT := P.PANEL
+var COL_CLIP := P.ACCENT_FILL
+var COL_TITLE := Color("#8957e5")
+var COL_KEY := P.BRAND
+var COL_PLAYHEAD := P.BAD
+var COL_SELECTED := P.FG
 
 ## The moment shown, in seconds.
 var time := 0.0

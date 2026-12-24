@@ -153,6 +153,11 @@ func model_preview(_path: String, _size: int) -> Texture2D:
 	return null
 
 
+## A short word to the user. A host without toasts prints it.
+func notice(text: String) -> void:
+	print("Genesis: ", text)
+
+
 ## Things only some hosts can do. "editor_import": models and images are
 ## brought in by the editor's importer, which only the editor has.
 func supports(feature: String) -> bool:

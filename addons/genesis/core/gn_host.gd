@@ -131,5 +131,11 @@ static func model_preview(path: String, size: int) -> Texture2D:
 	return await _be().model_preview(path, size)
 
 
+## A short word to the user where the host shows such things (a toast), for
+## something they could not see from the page itself.
+static func notice(text: String) -> void:
+	_be().notice(text)
+
+
 static func supports(feature: String) -> bool:
 	return _be().supports(feature)

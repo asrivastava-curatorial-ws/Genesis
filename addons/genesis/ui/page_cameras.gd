@@ -13,6 +13,7 @@ const GnSections := preload("res://addons/genesis/core/gn_sections.gd")
 const GnHost := preload("res://addons/genesis/core/gn_host.gd")
 
 var _list: ItemList
+var _none: Label
 var _focal: HSlider
 var _cut: HSlider
 var _plan_height: HSlider
@@ -33,6 +34,7 @@ func _init() -> void:
 	_list.custom_minimum_size.y = 110
 	_list.item_selected.connect(_pick)
 	add_child(_list)
+	_none = GnUi.note(self, "")
 	_focal = GnUi.slider(self, "Lens", 14.0, 135.0, 1.0, _set_focal, func(v): return "%d mm" % int(v))
 
 	_cut = GnUi.slider(self, "Cut away nearer than", 0.1, 60.0, 0.1, _set_cut,
@@ -41,32 +43,32 @@ func _init() -> void:
 	_preview = ShotPreview.new()
 	add_child(_preview)
 
-	GnUi.heading(self, "Plans and sections")
-	GnUi.note(self, "Cameras that slice the design (the selection, or everything) open.")
-	_plan_height = GnUi.slider(self, "Plan cut", 0.3, 30.0, 0.1, func(_v): pass, func(v): return "%.1f m up" % v)
+	var cuts := GnUi.section(self, "Plans and sections", "Views that cut the building open")
+	GnUi.note(cuts, "Cameras that slice the design (the selection, or everything) open.")
+	_plan_height = GnUi.slider(cuts, "Plan cut", 0.3, 30.0, 0.1, func(_v): pass, func(v): return "%.1f m up" % v)
 	GnUi.show_value(_plan_height, 1.2)
 	var srow := HBoxContainer.new()
 	GnUi.button(srow, "Plan", func(): GnSections.plan(_plan_height.value); refresh())
 	GnUi.button(srow, "Section", func(): GnSections.section(GnSections.design_bounds().get_center().z); refresh())
 	GnUi.button(srow, "Elevation", func(): GnSections.elevation(); refresh())
-	add_child(srow)
+	cuts.add_child(srow)
 
 	# Photo match: a photo of the real site behind this camera's shot.
 	_match = VBoxContainer.new()
-	add_child(_match)
-	GnUi.heading(_match, "Photo match")
-	_photo_label = GnUi.note(_match, "")
+	cuts.add_child(_match)
+	var photo := GnUi.section(_match, "Put it in a photo of the site", "The design seen in a photograph of the real place")
+	_photo_label = GnUi.note(photo, "")
 	var row := HBoxContainer.new()
 	GnUi.button(row, "Site photo…", _pick_photo, "image")
 	GnUi.button(row, "Remove", func(): if _selected(): GnPhotomatch.clear_photo(_selected()); refresh())
-	_match.add_child(row)
-	_horizon = GnUi.slider(_match, "Horizon in photo", 0.0, 1.0, 0.005,
+	photo.add_child(row)
+	_horizon = GnUi.slider(photo, "Horizon in photo", 0.0, 1.0, 0.005,
 		func(v): if _selected(): GnPhotomatch.match_horizon(_selected(), v),
 		func(v): return "%d%% down" % int(v * 100))
-	_height = GnUi.slider(_match, "Camera height", 0.3, 50.0, 0.05,
+	_height = GnUi.slider(photo, "Camera height", 0.3, 50.0, 0.05,
 		func(v): if _selected(): GnPhotomatch.set_height(_selected(), v),
 		func(v): return "%.2f m" % v)
-	_shadows = GnUi.slider(_match, "Shadows on photo", 0.0, 1.0, 0.01,
+	_shadows = GnUi.slider(photo, "Shadows on photo", 0.0, 1.0, 0.01,
 		func(v): if _selected(): GnPhotomatch.set_value(_selected(), "shadows", v),
 		func(v): return "%d%%" % int(v * 100))
 
@@ -77,9 +79,15 @@ func refresh() -> void:
 	_list.clear()
 	for cam in _cams:
 		_list.add_item(cam.name)
+	# A view picked in the 3D view, the scene list or the tray is the one this page is about.
+	var picked := GnHost.selected_nodes()
+	if picked.size() == 1 and picked[0] in _cams:
+		keep = picked[0]
 	var i := _cams.find(keep)
 	if i >= 0:
 		_list.select(i)
+	_none.text = "" if i >= 0 else ("No views saved yet." if _cams.is_empty() else "Pick a view to change its lens.")
+	_none.visible = _none.text != ""
 	_preview.camera = _selected()
 	_focal.get_parent().visible = _selected() != null
 	_match.visible = _selected() != null
@@ -94,6 +102,11 @@ func refresh() -> void:
 			c.get_parent().visible = p != ""
 		GnUi.show_value(_height, cam.position.y)
 		GnUi.show_value(_shadows, GnPhotomatch.shadow_strength(cam))
+
+
+## The saved views are in the tray under the 3D view (the program), so not here too.
+func leave_to_tray() -> void:
+	_list.visible = false
 
 
 func selected_camera() -> Camera3D:

@@ -15,6 +15,7 @@ const GnUi := preload("res://addons/genesis/ui/gn_ui.gd")
 const NodeKinds := preload("res://app/ui/node_kinds.gd")
 const GnLightUnits := preload("res://addons/genesis/core/gn_light_units.gd")
 const GnPathField := preload("res://addons/genesis/ui/gn_path_field.gd")
+const P := preload("res://addons/genesis/ui/gn_palette.gd")
 
 ## Built-in properties shown per kind of node, in this order.
 const SECTIONS := [
@@ -130,32 +131,29 @@ func _init() -> void:
 	horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	theme_type_variation = &"PageScroll"
 	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	var room := MarginContainer.new()
+	room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for side in [["left", 10], ["right", 10], ["top", 0], ["bottom", 14]]:
+		room.add_theme_constant_override("margin_" + side[0], side[1])
+	add_child(room)
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", 0)
-	add_child(col)
-	var header := PanelContainer.new()
-	header.theme_type_variation = &"PanelHeader"
-	col.add_child(header)
-	var label := Label.new()
-	label.text = "PROPERTIES"
-	label.theme_type_variation = &"PageTitle"
-	header.add_child(label)
+	room.add_child(col)
 	# What is selected: its icon, its name and what kind of thing it is.
 	var who := MarginContainer.new()
 	for side in ["left", "right"]:
-		who.add_theme_constant_override("margin_" + side, 12)
-	who.add_theme_constant_override("margin_top", 10)
-	who.add_theme_constant_override("margin_bottom", 8)
+		who.add_theme_constant_override("margin_" + side, 4)
+	who.add_theme_constant_override("margin_top", 14)
+	who.add_theme_constant_override("margin_bottom", 10)
 	col.add_child(who)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	row.add_theme_constant_override("separation", 12)
 	who.add_child(row)
 	_head = who
 	_icon = TextureRect.new()
 	_icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 	_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_icon.modulate = Color("#7d8590")
 	row.add_child(_icon)
 	var words := VBoxContainer.new()
 	words.add_theme_constant_override("separation", 0)
@@ -163,8 +161,9 @@ func _init() -> void:
 	row.add_child(words)
 	_title = Label.new()
 	_title.text = "Properties"
-	_title.theme_type_variation = &"ValueLabel"
+	_title.theme_type_variation = &"SectionLabel"
 	_title.clip_text = true
+	_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	words.add_child(_title)
 	_kind_label = Label.new()
 	_kind_label.theme_type_variation = &"SmallLabel"
@@ -212,7 +211,7 @@ func inspect(node: Node, count := 1) -> void:
 	if node == null:
 		_title.text = "Nothing selected" if count == 0 else "%d objects selected" % count
 		_kind_label.text = "Click something in the 3D view or the scene list." if count == 0 else "Pick one to change its settings."
-		_icon.texture = GnIcons.get_icon("select" if count == 0 else "layers", 18)
+		_icon.texture = GnIcons.tinted("select" if count == 0 else "layers", 22, P.DIM)
 		return
 	_building = true
 	_show_who(node)
@@ -243,7 +242,7 @@ func _show_who(node: Node) -> void:
 	var about := NodeKinds.describe(node)
 	_title.text = str(node.name)
 	_kind_label.text = about.kind
-	_icon.texture = GnIcons.get_icon(about.icon, 18)
+	_icon.texture = GnIcons.tinted(about.icon, 22, P.of_kind(about.icon))
 
 
 ## The names of the sections shown, in order.
@@ -275,7 +274,7 @@ func refresh() -> void:
 # ------------------------------------------------------------- sections
 func _section(text: String) -> void:
 	var fold := FoldableContainer.new()
-	fold.title = text.to_upper()
+	fold.title = text
 	fold.folded = bool(_folded.get(text, false))
 	fold.folding_changed.connect(func(is_folded): _folded[text] = is_folded)
 	var col := VBoxContainer.new()

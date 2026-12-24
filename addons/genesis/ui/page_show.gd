@@ -57,14 +57,14 @@ var _timer: Timer
 func _init() -> void:
 	name = "Show"
 
-	GnUi.heading(self, "Live video on the screens")
-	GnUi.note(self, "Pick screens (LED walls and flying screens), choose what feeds them, and show it.")
+	var live := GnUi.section(self, "Live video on the screens", "Cameras, NDI, SRT, files and windows on the LED walls", true)
+	GnUi.note(live, "Pick screens (LED walls and flying screens), choose what feeds them, and show it.")
 	_screens = ItemList.new()
 	_screens.select_mode = ItemList.SELECT_MULTI
 	_screens.custom_minimum_size = Vector2(0, 90)
 	_screens.auto_height = true
-	add_child(_screens)
-	_source = GnUi.option(self, "Source", SOURCES.map(func(s): return s[0]), _source_changed)
+	live.add_child(_screens)
+	_source = GnUi.option(live, "Source", SOURCES.map(func(s): return s[0]), _source_changed)
 	_port = _spin_row("Port", 1, 65535, 1, GnLiveVideo.DEFAULT_SRT_PORT)
 	var pick_row := HBoxContainer.new()
 	_pick = OptionButton.new()
@@ -72,10 +72,10 @@ func _init() -> void:
 	_pick.clip_text = true
 	pick_row.add_child(_pick)
 	GnUi.button(pick_row, "Refresh", _fill_pick, "refresh")
-	add_child(pick_row)
+	live.add_child(pick_row)
 	_url = LineEdit.new()
 	_url.placeholder_text = "srt://host:port, rtsp://…, http://…"
-	add_child(_url)
+	live.add_child(_url)
 	_file_row = HBoxContainer.new()
 	_file_label = Label.new()
 	_file_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -83,24 +83,24 @@ func _init() -> void:
 	_file_label.text = "No file chosen"
 	_file_row.add_child(_file_label)
 	GnUi.button(_file_row, "Choose…", _choose_file, "folder_open")
-	add_child(_file_row)
-	GnUi.primary(self, "Show it on the chosen screens", _apply_source, "play")
-	_help = GnUi.note(self, "")
-	_live_status = GnUi.note(self, "")
+	live.add_child(_file_row)
+	GnUi.primary(live, "Show it on the chosen screens", _apply_source, "play")
+	_help = GnUi.note(live, "")
+	_live_status = GnUi.note(live, "")
 
-	GnUi.heading(self, "Cues")
-	GnUi.note(self, "Set the look (lights, screens, effects, time, haze), then Record. GO fades to the next cue.")
+	var cues := GnUi.section(self, "Cues", "Looks recorded one after another, and GO", true)
+	GnUi.note(cues, "Set the look (lights, screens, effects, time, haze), then Record. GO fades to the next cue.")
 	_cues = ItemList.new()
 	_cues.custom_minimum_size = Vector2(0, 120)
 	_cues.item_selected.connect(_cue_selected)
-	add_child(_cues)
+	cues.add_child(_cues)
 	_name = _line_row("Name", "Walk-in")
 	_fade = _spin_row("Fade (s)", 0.0, 600.0, 0.1, 3.0)
-	_camera = GnUi.option(self, "Watch from", [], func(_t): pass)
+	_camera = GnUi.option(cues, "Watch from", [], func(_t): pass)
 	_send_on = CheckBox.new()
 	_send_on.text = "Also send a command"
-	add_child(_send_on)
-	_target = GnUi.option(self, "To", CueList.TARGETS, _target_changed)
+	cues.add_child(_send_on)
+	_target = GnUi.option(cues, "To", CueList.TARGETS, _target_changed)
 	_host = _line_row("Host", "127.0.0.1")
 	_send_port = _spin_row("Port", 1, 65535, 1, CueList.DECKBOY_PORT)
 	_message = _line_row("Command", "GO")
@@ -108,27 +108,27 @@ func _init() -> void:
 	GnUi.button(rec, "Record new cue", _record)
 	GnUi.button(rec, "Re-record", _rerecord)
 	GnUi.button(rec, "Delete", _delete)
-	add_child(rec)
+	cues.add_child(rec)
 	var order := HFlowContainer.new()
 	GnUi.button(order, "Move up", _move.bind(-1))
 	GnUi.button(order, "Move down", _move.bind(1))
 	GnUi.button(order, "Test the command", _test_send)
-	add_child(order)
+	cues.add_child(order)
 	var run := HBoxContainer.new()
 	var go := GnUi.primary(run, "GO", _go, "play")
 	go.custom_minimum_size = Vector2(90, 40)
 	go.add_theme_font_size_override("font_size", 20)
 	GnUi.button(run, "Back", _back)
 	GnUi.button(run, "Go to selected", _go_selected)
-	add_child(run)
-	GnUi.button(self, "Open the show view", _open_window, "fullscreen").tooltip_text = "The audience's view in its own window; F makes it full screen"
-	_status = GnUi.note(self, "")
+	cues.add_child(run)
+	GnUi.button(cues, "Open the show view", _open_window, "fullscreen").tooltip_text = "The audience's view in its own window; F makes it full screen"
+	_status = GnUi.note(cues, "")
 
 	_timer = Timer.new()
 	_timer.wait_time = 1.0
 	_timer.autostart = true
 	_timer.timeout.connect(_update_live_status)
-	add_child(_timer)
+	cues.add_child(_timer)
 	_source_changed(SOURCES[0][0])
 
 

@@ -1,10 +1,10 @@
 @tool
 extends VBoxContainer
 
-# Every Genesis page, and the strip of icons that switches between them (an
-# activity bar, as in VSCodium). The open page's name and what it is for are in
-# a header above it. The editor plugin puts this in a dock (gn_dock.gd); the
-# standalone application puts it in a panel of its own. It reaches the
+# Every page of the program, one showing at a time, under its name and what it
+# is for. The program (app/ui/workspace.gd) puts this beside the 3D view and
+# goes between pages by its modes and steps (MODES, STEPS); the Godot editor's
+# dock (gn_dock.gd) has a strip of icons, one a page. It reaches the
 # application only through GnHost.
 
 const GnHost := preload("res://addons/genesis/core/gn_host.gd")
@@ -26,23 +26,48 @@ const PageWeb := preload("res://addons/genesis/ui/page_web.gd")
 const GnBrush := preload("res://addons/genesis/core/gn_brush.gd")
 const GnMeasure := preload("res://addons/genesis/core/gn_measure.gd")
 
-## Each page's icon and what it is for, shown in its header and tooltip.
-const ABOUT := {
-	"Scene": ["page_scene", "Bring in the building, its site and its surroundings."],
-	"Plans": ["page_plans", "Build on the real drawings: floor plans and CAD at true size."],
-	"Assets": ["page_assets", "People, trees, furniture, vehicles. Pick one, then click where it goes."],
-	"Online": ["page_online", "Models, materials and skies from BlendKit, Poly Haven and ambientCG, kept in your library."],
-	"Environment": ["page_environment", "Sun, sky, clouds, weather and haze."],
-	"Landscape": ["page_landscape", "Paint plants onto the ground, and shape and paint the ground."],
-	"Set": ["page_set", "Stage, screens, truss, sound and lights at real sizes."],
-	"Materials": ["page_materials", "What each surface is made of."],
-	"Cameras": ["page_cameras", "Frame a shot in the 3D view, then save it."],
-	"Look": ["page_look", "Light, colour and lens for each camera."],
-	"Render": ["page_render", "Stills, 360° panoramas, virtual tours and passes."],
-	"Movie": ["page_movie", "Fly-throughs, with people and traffic on the move."],
-	"Web": ["globe", "A walkthrough for browsers and VR headsets, opened from a link."],
-	"Show": ["page_show", "Run the event before it happens: live screens and cues."],
+## What a person sets out to do, in order: the modes along the top of the
+## program. Each has a few steps, and a step is one page or two.
+const MODES := [
+	["Build", "kind_building", "Bring in the building, dress it and light it", ["Import", "Objects", "Materials", "Light", "Nature", "Stage"]],
+	["Photo", "camera", "Frame views, give them a style, render pictures", ["Views", "Style", "Render"]],
+	["Film", "film", "Fly-throughs, with people and traffic on the move", ["Views", "Film"]],
+	["Share", "globe", "A walkthrough people open from a link, or in a headset", ["Views", "Walkthrough"]],
+]
+## Each step: its icon, and its pages as [words on the tab, page].
+const STEPS := {
+	"Import": ["page_scene", [["Building", "Scene"], ["Drawings", "Plans"]]],
+	"Objects": ["page_assets", [["My library", "Assets"], ["Get more", "Online"]]],
+	"Materials": ["page_materials", [["Materials", "Materials"]]],
+	"Light": ["page_environment", [["Light", "Environment"]]],
+	"Nature": ["kind_tree", [["Nature", "Landscape"]]],
+	"Stage": ["page_set", [["Set", "Set"], ["Show", "Show"]]],
+	"Views": ["page_cameras", [["Views", "Cameras"]]],
+	"Style": ["page_look", [["Style", "Look"]]],
+	"Render": ["page_render", [["Render", "Render"]]],
+	"Film": ["page_movie", [["Film", "Movie"]]],
+	"Walkthrough": ["walk", [["Walkthrough", "Web"]]],
 }
+## Each page's icon, its heading and what it is for.
+const ABOUT := {
+	"Scene": ["page_scene", "Bring in the building, its site and its surroundings.", "Building and site"],
+	"Plans": ["page_plans", "Build on the real drawings: floor plans and CAD at true size.", "Drawings"],
+	"Assets": ["page_assets", "Pick something below, then click where it goes.", "Objects"],
+	"Online": ["page_online", "Free models, materials and skies, kept in your library.", "Get more"],
+	"Environment": ["page_environment", "Pick a mood below, or set the sun, sky and weather yourself.", "Light and weather"],
+	"Landscape": ["page_landscape", "Paint plants onto the ground, and shape the ground.", "Nature"],
+	"Set": ["page_set", "Stage, screens, truss, sound and lights at real sizes.", "Stage"],
+	"Materials": ["page_materials", "Click a surface in the 3D view, then a material below.", "Materials"],
+	"Cameras": ["page_cameras", "Move the 3D view until it looks right, then save it.", "Views"],
+	"Look": ["page_look", "Light, colour and lens for each view.", "Style"],
+	"Render": ["page_render", "Make the picture.", "Render"],
+	"Movie": ["page_movie", "Join your views into a film.", "Film"],
+	"Web": ["globe", "A walkthrough for browsers and VR headsets, opened from a link.", "Walkthrough"],
+	"Show": ["page_show", "Run the event before it happens: live screens and cues.", "Show"],
+}
+
+## Another page is open now.
+signal section_changed(section: String)
 
 var brush: GnBrush:
 	set(b):
@@ -60,6 +85,10 @@ var _stack: VBoxContainer
 var _nav := {}
 var _title: Label
 var _subtitle: Label
+var _tabs: PanelContainer
+var _tabs_row: HBoxContainer
+var _bar: Control
+var _shown := ""
 var _assets: Control
 var _landscape: Control
 var _scene: Control
@@ -80,11 +109,11 @@ func _init() -> void:
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_theme_constant_override("separation", 0)
 	body.add_child(content)
-	# The open page's name, and what it is for.
+	# The open page's name, what it is for, and its neighbour in the same step.
 	var header := PanelContainer.new()
 	header.theme_type_variation = &"PanelHeader"
 	var words := VBoxContainer.new()
-	words.add_theme_constant_override("separation", 2)
+	words.add_theme_constant_override("separation", 5)
 	header.add_child(words)
 	_title = Label.new()
 	_title.theme_type_variation = &"PageTitle"
@@ -94,6 +123,14 @@ func _init() -> void:
 	_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_subtitle.custom_minimum_size.x = 120
 	words.add_child(_subtitle)
+	_tabs = PanelContainer.new()
+	_tabs.name = "Tabs"
+	_tabs.theme_type_variation = &"Segment"
+	_tabs.visible = false
+	_tabs_row = HBoxContainer.new()
+	_tabs_row.add_theme_constant_override("separation", 2)
+	_tabs.add_child(_tabs_row)
+	words.add_child(_tabs)
 	content.add_child(header)
 	_stack = VBoxContainer.new()
 	_stack.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -115,6 +152,7 @@ func _init() -> void:
 	strip.add_child(nav)
 	bar.add_child(strip)
 	body.add_child(bar)
+	_bar = bar
 	var group := ButtonGroup.new()
 	_assets = PageAssets.new()
 	_landscape = PageLandscape.new()
@@ -177,18 +215,94 @@ func _exit_tree() -> void:
 	_files = null
 
 
+## The program has its own way between pages (modes and steps): the strip of
+## icons is for the Godot editor's dock.
+func hide_strip() -> void:
+	_bar.visible = false
+
+
+## The step a page belongs to ("Assets" is in "Objects"), and that step's pages.
+static func step_of(section: String) -> String:
+	for step in STEPS:
+		for page in STEPS[step][1]:
+			if page[1] == section:
+				return step
+	return ""
+
+
+## The modes a page is in ("Cameras" is in Photo, Film and Share).
+static func modes_of(section: String) -> Array:
+	var step := step_of(section)
+	return MODES.filter(func(m): return step in m[3]).map(func(m): return m[0])
+
+
+# The open page's lines for messages: shown while they have something to say.
+var _messages: Array[Label] = []
+var _look_again := 0.0
+
+
+func _process(delta: float) -> void:
+	_look_again -= delta
+	if _look_again > 0.0 or not is_visible_in_tree():
+		return
+	_look_again = 0.1
+	_show_messages()
+
+
+func _show_messages() -> void:
+	for l in _messages:
+		if is_instance_valid(l) and l.visible != (l.text != ""):
+			l.visible = l.text != ""
+
+
 func show_section(section: String) -> void:
 	for scroll in _stack.get_children():
 		scroll.visible = scroll.name == section
 	if _nav.has(section):
 		_nav[section].button_pressed = true
-	_title.text = section.to_upper()
-	_subtitle.text = ABOUT.get(section, ["", ""])[1]
+	var about: Array = ABOUT.get(section, ["", "", section])
+	_title.text = about[2]
+	_subtitle.text = about[1]
+	_fill_tabs(section)
 	var page := page_named(section)
 	if page and page.has_method("refresh"):
 		page.refresh()
+	_messages.clear()
 	if page:
 		_tame(page)
+		for l in page.find_children("*", "Label", true, false):
+			if l.has_meta(&"message"):
+				_messages.append(l)
+		_show_messages()
+	if section != _shown:
+		_shown = section
+		section_changed.emit(section)
+
+
+# The step's other page, as tabs under the heading.
+func _fill_tabs(section: String) -> void:
+	var step := step_of(section)
+	var pages: Array = STEPS[step][1] if step != "" else []
+	_tabs.visible = pages.size() > 1
+	if _tabs_row.get_meta("step", "") != step:
+		_tabs_row.set_meta("step", step)
+		for c in _tabs_row.get_children():
+			_tabs_row.remove_child(c)
+			c.queue_free()
+		var group := ButtonGroup.new()
+		for p in pages:
+			var b := Button.new()
+			b.name = p[1]
+			b.text = p[0]
+			b.theme_type_variation = &"SegmentButton"
+			b.toggle_mode = true
+			b.button_group = group
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.focus_mode = Control.FOCUS_NONE
+			b.pressed.connect(show_section.bind(p[1]))
+			_tabs_row.add_child(b)
+	for b in _tabs_row.get_children():
+		(b as Button).set_pressed_no_signal(b.name == section)
 
 
 ## The page called `section` ("Scene", "Render"...), or null.
@@ -214,6 +328,7 @@ func refresh() -> void:
 	var shown := page_named(current_section())
 	if shown:
 		_tame(shown)
+	_show_messages()
 
 
 # Long words on buttons and tick boxes wrap, and drop-downs shorten what they

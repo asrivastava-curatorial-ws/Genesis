@@ -37,16 +37,16 @@ var _tools: Label
 func _init() -> void:
 	name = "Plans"
 
-	GnUi.heading(self, "Floor plan")
-	_plan_width = _spin(self, "Image: plan width (m)", 1.0, 5000.0, 0.1, 30.0)
-	_pdf_ratio = _spin(self, "PDF: scale 1 :", 1.0, 100000.0, 1.0, 100.0)
-	var presets := GnUi.option(self, "PDF: scale on the sheet", ["Choose…"] + GnCadImport.SCALES.keys(), func(t):
+	var plan := GnUi.section(self, "Floor plan (image or PDF)", "A plan as an image or a PDF, laid on the ground at true size", true)
+	_plan_width = _spin(plan, "Image: plan width (m)", 1.0, 5000.0, 0.1, 30.0)
+	_pdf_ratio = _spin(plan, "PDF: scale 1 :", 1.0, 100000.0, 1.0, 100.0)
+	var presets := GnUi.option(plan, "PDF: scale on the sheet", ["Choose…"] + GnCadImport.SCALES.keys(), func(t):
 		if GnCadImport.SCALES.has(t):
 			_pdf_ratio.value = GnCadImport.SCALES[t])
 	presets.tooltip_text = "Pick the scale printed on the drawing; it sets the ratio above."
-	_pdf_page = _spin(self, "PDF: page", 1.0, 999.0, 1.0, 1.0)
-	GnUi.primary(self, "Bring in a plan (image or PDF)…", _pick_plan, "file_image")
-	_scale_button = GnUi.button(self, "Set its scale: click two points", _start_scale, "ruler")
+	_pdf_page = _spin(plan, "PDF: page", 1.0, 999.0, 1.0, 1.0)
+	GnUi.primary(plan, "Bring in a plan (image or PDF)…", _pick_plan, "file_image")
+	_scale_button = GnUi.button(plan, "Set its scale: click two points", _start_scale, "ruler")
 	_real_row = HBoxContainer.new()
 	var l := Label.new()
 	l.text = "Real distance (m)"
@@ -60,21 +60,21 @@ func _init() -> void:
 	_real_row.add_child(_real)
 	GnUi.button(_real_row, "Apply", _apply_scale)
 	_real_row.visible = false
-	add_child(_real_row)
-	_plan_report = GnUi.note(self, "")
+	plan.add_child(_real_row)
+	_plan_report = GnUi.note(plan, "")
 
-	GnUi.heading(self, "CAD drawing")
-	GnUi.button(self, "Bring in a CAD drawing…", _pick_cad, "file_plus").tooltip_text = "DXF; DWG with the free ODA File Converter; or a PDF plotted from CAD"
-	GnUi.note(self, "A PDF plotted from CAD comes in as its real lines, at the PDF scale above; each pen is a layer (the heaviest is usually the walls).")
-	_tools = GnUi.note(self, "")
-	_cad_report = GnUi.note(self, "")
-	_units = GnUi.option(self, "Units", Drawing.UNITS.keys(), _set_units)
-	_wall_height = _spin(self, "Wall height (m)", 0.1, 30.0, 0.05, 3.0)
+	var cad := GnUi.section(self, "CAD drawing (DXF or DWG)", "DXF, DWG, or a PDF plotted from CAD, with its layers", true)
+	GnUi.button(cad, "Bring in a CAD drawing…", _pick_cad, "file_plus").tooltip_text = "DXF; DWG with the free ODA File Converter; or a PDF plotted from CAD"
+	GnUi.note(cad, "A PDF plotted from CAD comes in as its real lines, at the PDF scale above; each pen is a layer (the heaviest is usually the walls).")
+	_tools = GnUi.note(cad, "")
+	_cad_report = GnUi.note(cad, "")
+	_units = GnUi.option(cad, "Units", Drawing.UNITS.keys(), _set_units)
+	_wall_height = _spin(cad, "Wall height (m)", 0.1, 30.0, 0.05, 3.0)
 	_wall_height.value_changed.connect(_set_wall_height)
-	GnUi.note(self, "Layers: tick to show; Walls raises that layer's lines as walls.")
+	GnUi.note(cad, "Layers: tick to show; Walls raises that layer's lines as walls.")
 	_layers = VBoxContainer.new()
-	add_child(_layers)
-	_message = GnUi.note(self, "")
+	cad.add_child(_layers)
+	_message = GnUi.note(cad, "")
 
 
 func refresh() -> void:
