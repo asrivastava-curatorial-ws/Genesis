@@ -62,6 +62,12 @@ kill $MOCK 2>/dev/null
 grep -E "LIBRARY_TEST|SCRIPT ERROR|Parse Error" "$TMP/library.txt"
 echo "library tests exit $library"
 [ $library -ne 0 ] && tail -25 "$TMP/library.txt"
+# The interface: colours, menus, steps, templates, moods, exhibits, first steps, search, layout.
+timeout 300 "$GODOT" --headless --path "$TMP" -- --script "$TMP/tests/app/interface_tests.gd" > "$TMP/interface.txt" 2>&1
+interface=$?
+grep -E "INTERFACE_TEST|SCRIPT ERROR|Parse Error" "$TMP/interface.txt"
+echo "interface tests exit $interface"
+[ $interface -ne 0 ] && tail -25 "$TMP/interface.txt"
 timeout 200 "$GODOT" --headless --path "$TMP" -- --smoke > "$TMP/smoke.txt" 2>&1
 smoke=$?
 grep -E "GENESIS_SMOKE|SCRIPT ERROR|Parse Error" "$TMP/smoke.txt"
@@ -69,4 +75,4 @@ echo "smoke exit $smoke"
 [ $smoke -ne 0 ] && tail -25 "$TMP/smoke.txt"
 [ $code -ne 0 ] && tail -25 "$TMP/log.txt"
 rm -rf "$TMP"
-[ $code -eq 0 ] && [ $edit -eq 0 ] && [ $proj -eq 0 ] && [ $mod -eq 0 ] && [ $online -eq 0 ] && [ $library -eq 0 ] && [ $smoke -eq 0 ]
+[ $code -eq 0 ] && [ $edit -eq 0 ] && [ $proj -eq 0 ] && [ $mod -eq 0 ] && [ $online -eq 0 ] && [ $library -eq 0 ] && [ $interface -eq 0 ] && [ $smoke -eq 0 ]

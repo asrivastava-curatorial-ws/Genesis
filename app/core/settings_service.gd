@@ -41,6 +41,7 @@ static func defaults() -> Dictionary:
 		"render_quality": {"eevee": "Good", "cycles": "Good"},
 		"render_caustics": false,
 		"render_device": "auto",
+		"film_encoder": "auto",      # "processor": never the graphics card's encoder
 		"render_engine_path": "",
 		"render_times": {},          # how long pictures take on this computer, by engine and quality
 		"view_quality": "auto",

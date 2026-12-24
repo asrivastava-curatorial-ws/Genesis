@@ -9,6 +9,7 @@ const Graphics := preload("res://app/runtime/graphics.gd")
 const GnIcons := preload("res://addons/genesis/ui/gn_icons.gd")
 const P := preload("res://addons/genesis/ui/gn_palette.gd")
 
+const ENCODERS := [["auto", "The graphics card, when it can"], ["processor", "The processor"]]
 const DEVICES := [["auto", "Choose for me"], ["gpu", "Graphics card"], ["cpu", "Processor"]]
 const QUALITIES := [["auto", "Choose for me"], ["fast", "Fast"], ["balanced", "Balanced"], ["best", "Best"]]
 
@@ -24,6 +25,7 @@ var _name: Label
 var _kind: Label
 var _device: OptionButton
 var _quality: OptionButton
+var _films: OptionButton
 
 
 func _init() -> void:
@@ -84,6 +86,8 @@ func _init() -> void:
 	grid.add_theme_constant_override("v_separation", 8)
 	col.add_child(grid)
 	_device = _choice(grid, "Render pictures on", DEVICES, "render_device")
+	_films = _choice(grid, "Encode films on", ENCODERS, "film_encoder")
+	_films.tooltip_text = "NVIDIA's, AMD's and Intel's cards encode video themselves, several times as fast; the processor makes slightly smaller files."
 	_quality = _choice(grid, "3D view quality", QUALITIES, "view_quality")
 	_quality.tooltip_text = "Only the view while you work. Pictures and films always use their own quality."
 
@@ -107,7 +111,7 @@ func _choice(grid: Control, label: String, options: Array, key: String) -> Optio
 
 
 func ask() -> void:
-	for pair in [[_device, DEVICES, "render_device"], [_quality, QUALITIES, "view_quality"]]:
+	for pair in [[_device, DEVICES, "render_device"], [_films, ENCODERS, "film_encoder"], [_quality, QUALITIES, "view_quality"]]:
 		var now := str(App.settings.get_value(pair[2], "auto"))
 		for i in (pair[1] as Array).size():
 			if pair[1][i][0] == now:

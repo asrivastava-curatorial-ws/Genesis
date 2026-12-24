@@ -138,6 +138,10 @@ func _gather() -> void:
 	if App.scenes.has_scene():
 		for mood in GnMoods.names():
 			_put("mood:" + mood, "Mood: " + mood, "Light", "page_environment", func(): GnMoods.apply(mood); panel.refresh())
+	# What is chosen in Preferences, under the words people look for it by.
+	for l in [["Colours: night, day or high contrast", "palette theme dark light mode contrast bright dim"], ["Typeface", "font letters inter jetbrains"],
+			["Interface size", "bigger larger smaller text words scale zoom hidpi"], ["Show every setting", "advanced expert unfold all"], ["3D view quality", "fast slow smooth shadows fps performance"]]:
+		_put("do:prefs:" + l[0], l[0], "Preferences", "settings", App.actions.run.bind("app.preferences"), l[1])
 	_gather_settings()
 	_gather_things()
 
