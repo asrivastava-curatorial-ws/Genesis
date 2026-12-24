@@ -130,7 +130,10 @@ func _init() -> void:
 	_tabs_row = HBoxContainer.new()
 	_tabs_row.add_theme_constant_override("separation", 2)
 	_tabs.add_child(_tabs_row)
-	words.add_child(_tabs)
+	var gap := MarginContainer.new()
+	gap.add_theme_constant_override("margin_top", 7)
+	gap.add_child(_tabs)
+	words.add_child(gap)
 	content.add_child(header)
 	_stack = VBoxContainer.new()
 	_stack.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -304,6 +307,7 @@ func _fill_tabs(section: String) -> void:
 	var step := step_of(section)
 	var pages: Array = STEPS[step][1] if step != "" else []
 	_tabs.visible = pages.size() > 1
+	(_tabs.get_parent() as Control).visible = _tabs.visible
 	if _tabs_row.get_meta("step", "") != step:
 		_tabs_row.set_meta("step", step)
 		for c in _tabs_row.get_children():

@@ -31,10 +31,11 @@ static var main: Node
 ## its memory on the way out. So main.gd calls this while the window still
 ## exists, and tests call it when they finish.
 static func shutdown() -> void:
-	GnCaches.release()
-	Picker.forget_cache()
+	# The scene first, while everything it is drawn with is still there.
 	if scenes:
 		scenes.dispose()
+	GnCaches.release()
+	Picker.forget_cache()
 	if host:
 		host.undo_redo().clear_history()
 		if host.undo_redo().has_method("dispose"):

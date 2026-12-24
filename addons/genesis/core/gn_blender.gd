@@ -187,7 +187,8 @@ static func run(job_data: Dictionary, dir: String, host: Node, progress := Calla
 	if handle.pid <= 0:
 		return {"state": "failed", "outputs": [], "warnings": [], "error": "The render engine would not start (%s)." % eng.path}
 	var last_mod := 0
-	while OS.is_process_running(handle.pid):
+	# (Once stopped it is gone, and asking after it is an error.)
+	while not handle.cancelled and OS.is_process_running(handle.pid):
 		await host.get_tree().create_timer(0.3).timeout
 		var mod := FileAccess.get_modified_time(status_path) if FileAccess.file_exists(status_path) else 0
 		if mod != last_mod or Time.get_ticks_msec() % 1000 < 300:
