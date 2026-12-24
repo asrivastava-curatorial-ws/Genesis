@@ -364,7 +364,7 @@ func _open_docs() -> void:
 		if FileAccess.file_exists(p):
 			OS.shell_open(p.simplify_path())
 			return
-	OS.shell_open("https://github.com/Utopian-Academy/Genesis")
+	OS.shell_open("https://github.com/asrivastava-curatorial-ws/Genesis")
 
 
 func _on_setting(key: String) -> void:

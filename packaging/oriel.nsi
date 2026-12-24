@@ -48,6 +48,7 @@ VIAddVersionKey "LegalCopyright" "MIT licence"
 !define MUI_FINISHPAGE_SHOWREADME_FUNCTION DesktopShortcut
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_LICENSE "${LICENCE}"
+!define MUI_PAGE_CUSTOMFUNCTION_LEAVE OwnFolder
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
@@ -64,6 +65,23 @@ Function .onInit
 		MessageBox MB_ICONSTOP "Oriel needs Windows 10 or newer." /SD IDOK
 		Abort
 	${EndIf}
+	; (With /S no page asks where; /D= may have said.)
+	${If} ${Silent}
+		Call OwnFolder
+	${EndIf}
+FunctionEnd
+
+; Oriel's folder is Oriel's alone, because uninstalling takes whole folders away
+; (docs, tools, engine...): in a folder that holds something else already, it goes
+; into one of its own inside that. ${MARK} says that a folder is Oriel's.
+!define MARK "$INSTDIR\oriel-installed.txt"
+Function OwnFolder
+	${IfNot} ${FileExists} "${MARK}"
+		${DirState} "$INSTDIR" $0
+		${If} $0 = 1
+			StrCpy $INSTDIR "$INSTDIR\Oriel"
+		${EndIf}
+	${EndIf}
 FunctionEnd
 
 Function DesktopShortcut
@@ -73,11 +91,13 @@ FunctionEnd
 ; What the installer put there, and nothing else: projects, the library and the settings are elsewhere.
 !macro TakeAway UN
 Function ${UN}TakeAway
-	RMDir /r "$INSTDIR\engine"
-	RMDir /r "$INSTDIR\tools"
-	RMDir /r "$INSTDIR\docs"
-	RMDir /r "$INSTDIR\demos"
-	RMDir /r "$INSTDIR\licences"
+	${If} ${FileExists} "${MARK}"
+		RMDir /r "$INSTDIR\engine"
+		RMDir /r "$INSTDIR\tools"
+		RMDir /r "$INSTDIR\docs"
+		RMDir /r "$INSTDIR\demos"
+		RMDir /r "$INSTDIR\licences"
+	${EndIf}
 	Delete "$INSTDIR\Oriel.exe"
 	Delete "$INSTDIR\Oriel.console.exe"
 	Delete "$INSTDIR\Oriel.pck"
@@ -102,6 +122,9 @@ Section "Oriel"
 		Call TakeAway
 	${EndIf}
 	SetOutPath "$INSTDIR"
+	FileOpen $0 "${MARK}" w
+	FileWrite $0 "Oriel ${VERSION} was installed into this folder. Keep nothing of your own in it: uninstalling Oriel takes its folders away.$\r$\n"
+	FileClose $0
 	File /r "${SOURCE}/*"
 	WriteUninstaller "$INSTDIR\Uninstall.exe"
 	CreateShortcut "$SMPROGRAMS\Oriel.lnk" "$INSTDIR\Oriel.exe"
@@ -113,7 +136,7 @@ Section "Oriel"
 	WriteRegStr HKCU "${UNINSTALL}" "InstallLocation" "$INSTDIR"
 	WriteRegStr HKCU "${UNINSTALL}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 	WriteRegStr HKCU "${UNINSTALL}" "QuietUninstallString" '"$INSTDIR\Uninstall.exe" /S'
-	WriteRegStr HKCU "${UNINSTALL}" "URLInfoAbout" "https://github.com/Utopian-Academy/Genesis"
+	WriteRegStr HKCU "${UNINSTALL}" "URLInfoAbout" "https://github.com/asrivastava-curatorial-ws/Genesis"
 	WriteRegDWORD HKCU "${UNINSTALL}" "NoModify" 1
 	WriteRegDWORD HKCU "${UNINSTALL}" "NoRepair" 1
 	WriteRegDWORD HKCU "${UNINSTALL}" "EstimatedSize" ${SIZE_KB}
@@ -128,6 +151,7 @@ Section "Uninstall"
 		Abort
 	${EndIf}
 	Call un.TakeAway
+	Delete "${MARK}"
 	Delete "$INSTDIR\Uninstall.exe"
 	RMDir "$INSTDIR"
 	Delete "$SMPROGRAMS\Oriel.lnk"

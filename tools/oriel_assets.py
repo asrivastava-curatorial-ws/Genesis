@@ -41,7 +41,7 @@ import urllib.error
 import urllib.request
 import zipfile
 
-UA = "Oriel/1.0 asset script (open-source visualisation; +https://github.com/Utopian-Academy/Genesis)"
+UA = "Oriel/1.0 asset script (open-source visualisation; +https://github.com/asrivastava-curatorial-ws/Genesis)"
 PH_API = os.environ.get("ORIEL_POLYHAVEN_API", "https://api.polyhaven.com")
 ACG_API = os.environ.get("ORIEL_AMBIENTCG_API", "https://ambientcg.com/api/v3/assets")
 ACG_GET = "https://ambientcg.com/get?file=%s_%s-%s.zip"

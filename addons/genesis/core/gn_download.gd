@@ -10,7 +10,7 @@ extends RefCounted
 # downloaded twice. A file that is already here and checks out is not
 # fetched again.
 
-const USER_AGENT := "Oriel/1.0 (open-source visualisation; +https://github.com/Utopian-Academy/Genesis)"
+const USER_AGENT := "Oriel/1.0 (open-source visualisation; +https://github.com/asrivastava-curatorial-ws/Genesis)"
 const MAX_RETRIES := 6
 const MAX_WAITS := 30
 const CHUNK := 1 << 20
