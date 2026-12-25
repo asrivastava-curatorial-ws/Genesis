@@ -50,7 +50,8 @@ A new interface, made for people opening such a program for the first time; ever
 - Cards and hints no longer lie under the mouse while something is being placed or drawn.
 
 ### Tests
-- New suites: the interface (66 checks: contrast, every menu entry and key, every page's width, templates, moods, exhibits, the first steps, the search, settings that last) and the library (20 checks against a stand-in server with breaks, pauses and a source that is away). With the others, @N@ checks without a display, now in a profile of their own; .blend and FBX are tested with the engine that comes with Oriel.
+- New suites: the interface (66 checks: contrast, every menu entry and key, every page's width, templates, moods, exhibits, the first steps, the search, settings that last) and the library (20 checks against a stand-in server with breaks, pauses and a source that is away). With the others, 740 checks and a tour of 58 without a display, now in a profile of their own; .blend and FBX are tested with the engine that comes with Oriel.
+- From the built program: six end-to-end launches (63 steps) and the seventeen lab checks (262 checks), all passed, on a computer without a graphics card.
 
 ## 1.0.0-rc6 (Oriel)
 
