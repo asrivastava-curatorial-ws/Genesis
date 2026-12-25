@@ -6,6 +6,10 @@
 
 The photographed skies of the downloaded library come from Poly Haven via `tools/setup.py`.
 
+## Soft highlights
+
+*Soft highlights* shows very bright things as film does: a window seen from inside stays a view with trees in it, a lamp keeps its shape, sun on a pale wall its colour. Without it they turn plain white, which is crisper out of doors. It changes the tone curve (AgX in place of ACES), in the 3D view as in Eevee, Cycles and web walkthroughs. For a room by day: *Light bounces*, *Soft highlights*, and *Brightness of the picture* at +1.5 to +3 EV. The *Reading room* on the start screen is set up so.
+
 ## Light that bounces (for rooms)
 
 *Light bounces (for rooms)*. Without it the 3D view lights every surface with the whole sky, indoors as out: a room looks flat, and nothing in it is lit by its windows. With it, light goes on from surface to surface and what glows lights what is near it, as in Eevee and Cycles. At one exposure the 3D view and a Cycles render then come out about equally bright: in the rooms of the Interiors demo, the picture's mean brightness came within 7 % of Cycles' in the living room, the kitchen and the bathroom, and 16 % below it in the bedroom; the hall, lit from a skylight two floors up, is brighter and flatter in the view than in Cycles (0.41 against 0.28).

@@ -8,7 +8,7 @@ A model without a licence record is never listed. See [ASSET_LICENSING.md](ASSET
 
 ## The whole library in one click
 
-*Objects > Get more > The whole library in one click…*, or *Tools > Asset Library…*: photographed materials, skies and models from Poly Haven and ambientCG, all CC0, in four sizes from *A taste* (150 MB) to *Everything* (20 GB or more). It is fetched while you work, four things at a time, can be paused, and carries on after a break or a restart. The dialog also moves the library to another disk. What it does, and the same from a terminal: [ONLINE_LIBRARY.md](ONLINE_LIBRARY.md).
+*Objects > Get more > The whole library in one click…*, or *Tools > Asset Library…*: photographed materials, skies and models from Poly Haven and ambientCG, all CC0, chosen by hand, in four sizes from *A taste* (170 MB) to *Everything* (about 30 GB). It is fetched while you work, four things at a time, can be paused, and carries on after a break or a restart. The dialog also moves the library to another disk, and takes in **packs**: a library in one file, ready-made ones among them. What it does, and the same from a terminal: [ONLINE_LIBRARY.md](ONLINE_LIBRARY.md).
 
 ## Your own models
 

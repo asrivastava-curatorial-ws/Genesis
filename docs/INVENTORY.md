@@ -59,7 +59,7 @@ The three packages hold the same folder. The exact size and SHA-256 of each pack
 | `Oriel.pck` | 217 MB | 217 MB | Oriel itself: its scripts and shaders, interface, model library, materials, skies, and the viewer of web walkthroughs |
 | `engine/` | 1.3 GB | 0.9 GB | Eevee and Cycles: Blender 5.2.6 LTS as a Python module, with its own Python; readers for IFC, Collada, 3DS and PDF; every licence in `engine/LICENSES/` |
 | `tools/` | 243 MB | 244 MB | FFmpeg, Real-ESRGAN, LibreDWG, each with its licence; `oriel_assets.py` and `starter_pack.json`, which fetch the library without the program |
-| `demos/` | 100 MB | 100 MB | three demo projects; opening one copies it into your projects folder |
+| `demos/` | @DEMOS@ | @DEMOS@ | four demo projects; opening one copies it into your projects folder |
 | `docs/` | about 25 MB | about 25 MB | the manual (HTML and PDF) and the guides |
 | `licences/` | 0.3 MB | 0.3 MB | Oriel's licence, THIRD_PARTY_NOTICES, the change log, this page, the fonts' licences |
 
@@ -68,6 +68,7 @@ Versions and licences:
 | Part | Version | Licence |
 |---|---|---|
 | Oriel: program, scripts, shaders, the Blender-side scripts, manual, templates, Architecture and Event demos | 1.0.0-rc7 | MIT |
+| Reading room demo: furniture, lamps, plants, trees, small things, materials, the sky | Poly Haven, December 2026 | CC0-1.0: `CREDITS.txt` in the demo names their makers |
 | Godot Engine runtime | 4.7.2-stable | MIT, with its components' licences |
 | Model library: 295 models, each with its licence record | as in rc2 | CC0-1.0 |
 | Eight drawn material presets; six scanned surfaces (ambientCG); four photographed skies (Poly Haven) | | CC0-1.0 |

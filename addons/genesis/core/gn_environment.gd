@@ -32,6 +32,8 @@ const SKIES := {
 const DEFAULTS := {
 	"sun_strength": 1.3, "time_of_day": 10.5, "heading": 0.0, "sky": "Clear",
 	"exposure": -0.2, "fog": 0.15, "ambient": 0.7,
+	# How very bright things are shown: crisp (ACES), or rolled off gently (AgX).
+	"soft_highlights": false,
 	# Real sun position: off by default (the simple arc needs no location).
 	"real_sun": false, "latitude": 51.507, "longitude": -0.128, "utc_offset": 0.0,
 	"day_of_year": 172,
@@ -42,6 +44,10 @@ const DEFAULTS := {
 	# Light that bounces, and a sky that walls shut out: what a room needs.
 	"bounce": false,
 }
+
+## How bright a thing may be before it is plain white, with soft highlights.
+const SOFT_WHITE := 16.29
+const GLOW := 0.3
 
 ## Sky light without bounced light reaches every surface, indoors too. A room
 ## shown that way in a headset (which cannot afford bounced light) is given
@@ -111,7 +117,7 @@ static func _new_environment() -> Environment:
 	env.ssao_radius = 1.5
 	env.ssr_enabled = true
 	env.glow_enabled = true
-	env.glow_intensity = 0.3
+	env.glow_intensity = GLOW
 	env.fog_enabled = true
 	env.fog_aerial_perspective = 0.6
 	env.fog_sky_affect = 0.3
@@ -222,6 +228,13 @@ static func _air(key: String, v: Variant, env: Environment) -> Array:
 	match key:
 		"exposure":
 			return [[env, "tonemap_exposure", pow(2.0, float(v))]]
+		"soft_highlights":
+			# AgX has room above white: a window seen from inside stays a view.
+			# (Its glow is laid on in full, so it needs less of it.)
+			var soft := bool(v)
+			return [[env, "tonemap_mode", Environment.TONE_MAPPER_AGX if soft else Environment.TONE_MAPPER_ACES],
+				[env, "tonemap_white", SOFT_WHITE if soft else 1.0], [env, "tonemap_agx_contrast", 1.45 if soft else 1.25],
+				[env, "glow_intensity", 0.1 if soft else GLOW]]
 		"fog":
 			return [[env, "fog_enabled", float(v) > 0.0], [env, "fog_density", 0.004 * float(v)]]
 		"ambient":

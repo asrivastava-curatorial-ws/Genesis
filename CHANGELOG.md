@@ -18,10 +18,19 @@ A new interface, made for people opening such a program for the first time; ever
 - **Projects that begin with something**: an empty site, a room, an exhibition hall, a stage.
 - **Exhibits**: plinths, glass cases, wall panels that hang where you point, standing panels, kiosks, rope barriers and benches, beside the stages, screens and lights that were there; 35 pieces in one catalogue, with pictures.
 
-### The asset library in one click
-- *Tools > Asset Library…*: from a taste (150 MB) to **everything Poly Haven and ambientCG have**, fetched while you work, four things at a time. It pauses, and carries on after a break or a restart; nothing is fetched twice. It can live on another disk.
-- Materials and models are made ready beside the program, which no longer stands still meanwhile.
-- `--get-assets --size everything` does the same from a terminal.
+### Realistic assets, in one go
+- *Tools > Asset Library…* gets **a library chosen by hand**, looked at piece by piece: furniture, lamps, plants, trees, the small things that make a room look lived in, the materials buildings are made of, skies. *A taste* (170 MB), *Standard* (1.6 GB: 150 models, 64 materials, 16 skies), *Large* (5.7 GB: 266 models, 223 materials, 32 skies), or everything Poly Haven and ambientCG have. All CC0, fetched while you work, four things at a time; it pauses, and carries on after a break or a restart.
+- **Packs**: a library in one `.zip`. *Add a pack…* brings one in, *Save as a pack…* writes yours. **Five ready-made packs** with the *Large* models and Poly Haven's materials are on the release page.
+- **What comes in is right**: plants and trees with their leaves cut out and light coming through them; trees of millions of triangles made light; glass that is glass; five ferns in one file as five ferns; things at their real size.
+- **The search knows what a thing is called**: "couch" finds the sofas. Plants that belong together are painted together.
+- Materials and models are made ready beside the program, which no longer stands still meanwhile. The library can live on another disk.
+- **The *Reading room* demo**: a furnished room with a garden, by day and in the evening, made of nothing but this library.
+- `--get-assets` does the same from a terminal.
+
+### Rendering
+- **Soft highlights** (*Light*): a window seen from inside stays a view, a lamp keeps its shape, as on film; in the 3D view, Eevee, Cycles and web walkthroughs.
+- **Scenes full of 2k pictures reach the engine in a fraction of the time and memory**: each picture is packed by itself, and kept from one render to the next. Three trees and a sofa took 8 s to hand over and take 0.7 s the second time; a room of sixty models that ran out of 8 GB now fits.
+- Leaves and curtains let light through in Cycles and Eevee.
 
 ### Ready for the graphics card
 - Oriel finds the card, sets the 3D view to suit it, and tells what is in the way when it cannot use it. *Time it* compares the card with the processor.
@@ -40,6 +49,8 @@ A new interface, made for people opening such a program for the first time; ever
 
 ### Fixes
 - **Settings that were forgotten**: the chosen renderer, quality, device and the engine's place were not kept from one start to the next.
+- A library's materials went into a project as references to the library, not as copies: such a project was not complete on another computer.
+- The program could stand still for good while materials were being made, and would not close while the library was being worked on.
 - A mood or a page changed by *Undo* went on showing the old values.
 - Haze and bounced light were left out when several light settings were set at once.
 - The first click on a surface did not pick it on the Materials page.

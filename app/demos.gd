@@ -5,6 +5,9 @@ extends RefCounted
 #
 #   Genesis -- --make-demos <folder>
 #
+#   Reading room demo        a furnished room with a garden outside, by day and
+#                            in the evening, all of it from the asset library
+#                            (demo_room.gd; left out without a library)
 #   Interiors demo           five furnished rooms, each a scene: a living
 #                            room, a kitchen, a bedroom, a bathroom and a
 #                            hall with a staircase; lit by their windows as
@@ -24,7 +27,8 @@ extends RefCounted
 #                            arrays, moving heads, audience, effects, haze, and
 #                            four show cues
 #
-# Everything in the last two is generated here or comes from the CC0 library.
+# Everything in the last two is generated here or comes from the CC0 models
+# that ship with the program.
 
 const App := preload("res://app/core/app.gd")
 const GnHost := preload("res://addons/genesis/core/gn_host.gd")
@@ -56,6 +60,8 @@ const GnWeather := preload("res://addons/genesis/core/gn_weather.gd")
 const GnWebWalk := preload("res://addons/genesis/core/gn_web_walk.gd")
 const GnWebSpots := preload("res://addons/genesis/core/gn_web_spots.gd")
 
+const Room := preload("res://app/demo_room.gd")
+
 const RENDER_SIZE := Vector2i(1920, 1080)
 ## --render-samples --quality <name>: samples per pixel, as on the Render page.
 const QUALITY := {"preview": -1, "standard": 0, "high": 16, "max": 64}
@@ -65,10 +71,12 @@ const FILM_FPS := 12
 
 
 ## Builds the demos in `out_dir`: all of them, or the one named by `only`
-## ("interiors", "architecture" or "event").
+## ("reading", "interiors", "architecture" or "event").
 static func run(main: Node, out_dir: String, only := "") -> int:
 	var failures := 0
 	DirAccess.make_dir_recursive_absolute(out_dir)
+	if only in ["", "reading"]:
+		failures += await _reading_room(main, out_dir)
 	if only in ["", "interiors"]:
 		failures += await _interiors(main, out_dir)
 	if only in ["", "architecture"]:
@@ -81,6 +89,45 @@ static func run(main: Node, out_dir: String, only := "") -> int:
 
 static func _say(text: String) -> void:
 	print("GENESIS_DEMO %s" % text)
+
+
+# ----------------------------------------------------------- reading room
+static func _reading_room(main: Node, out_dir: String) -> int:
+	var lib := Room.library()
+	if lib == "":
+		_say("note reading room: no library here has what it is made of (ORIEL_DEMO_LIBRARY says where one is); left out")
+		return 0
+	var before: String = App.host.library_dir
+	var err: String = App.projects.create(out_dir, Room.NAME)
+	if err == "":
+		await _frames(main, 3)
+		err = await Room.build(main, lib)
+	App.host.library_dir = before
+	if err != "":
+		_say("FAIL reading room: %s" % err)
+		return 1
+	App.scenes.open(App.projects.folder.path_join("scenes/main.tscn"))
+	_about("A furnished room with a garden, by day and in the evening: all of it from the asset library.")
+	var folder: String = App.projects.folder
+	App.projects.close()
+	await _frames(main, 3)
+	Room.pack_materials(folder)
+	# CC0 asks for no credit; whoever scanned and modelled all this has earned one.
+	var makers := {}
+	for sub in DirAccess.get_directories_at(folder.path_join("assets/library")):
+		for f in DirAccess.get_files_at(folder.path_join("assets/library").path_join(sub)):
+			if f.ends_with(".license.json"):
+				var d = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("assets/library").path_join(sub).path_join(f)))
+				for who in str(d.get("author", "")).split(", ", false) if d is Dictionary else []:
+					makers[who] = true
+	var names: Array = makers.keys()
+	names.sort()
+	var f := FileAccess.open(folder.path_join("CREDITS.txt"), FileAccess.WRITE)
+	if f:
+		f.store_string("Reading room demo\n\nThe furniture, lamps, plants, trees, small things, materials and the sky come from Poly Haven\n(https://polyhaven.com), all CC0: use them for anything. They were made by\n%s.\n" % ", ".join(names))
+		f.close()
+	_say("ok   built %s" % folder)
+	return 0
 
 
 # --------------------------------------------------------------- interiors

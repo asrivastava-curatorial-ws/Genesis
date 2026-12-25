@@ -32,7 +32,14 @@ Models come as glTF files BlendKit makes for Godot. Materials and skies come as 
 
 *The whole library in one click…* (also *Tools > Asset Library…*) gets a library that was **chosen by hand**, or all there is: skies for every time of day, the materials buildings and sites are made of, furniture, lamps, plants, trees and the small things that make a room look lived in. The list is `addons/genesis/data/starter_pack.json`; each size has what the smaller ones have, and more.
 
-@TABLE@
+| Size | Skies | Materials | Models | To fetch | On the disk |
+|---|---|---|---|---|---|
+| *A taste* (`small`) | 4 | 18 | 42 | 170 MB | 250 MB |
+| *Standard* (`standard`) | 16 | 64 | 150 | 1.6 GB | 2.4 GB |
+| *Large* (`large`) | 32 | 223 | 266 | 5.7 GB | 8 GB |
+| *Everything* (`everything`) | all | all | all | about 30 GB | about 32 GB |
+
+On a computer with a graphics card it takes less: the materials' pictures are kept the way the card reads them, half the size.
 
 A thing longer than 60 cm comes with 2k pictures, a smaller one with 1k, which is as fine on it.
 
@@ -53,7 +60,27 @@ oriel --get-assets --only skies --size large
 
 `--get-assets` runs `oriel_assets.py` with Oriel's own Python, so nothing needs installing. From the source, it is `python3 tools/oriel_assets.py` (Python 3.8 or newer, standard library only, Linux, Windows or macOS). Oriel adds what the script downloaded to the library the next time it starts. BlendKit's assets need its Client and a login, so they come through that page. On Windows: `& "$env:LOCALAPPDATA\Programs\Oriel\engine\python\python.exe" "$env:LOCALAPPDATA\Programs\Oriel\tools\oriel_assets.py" --size standard`.
 
-## Packs: a library in one file
+## Ready-made packs
+
+Five packs with the *Large* size's models and Poly Haven's materials, ready to use, are on [Oriel's release page](https://github.com/asrivastava-curatorial-ws/Genesis/releases) for computers that cannot reach the sources, or to have it all at once. Each works by itself: *Tools > Asset Library… > Add a pack…*. All CC0.
+
+| Pack | What is in it | Size |
+|---|---|---|
+| `Oriel-Assets-1-Furniture-and-Lamps.zip` | 98 models: sofas, chairs, tables, desks, shelves, cupboards, lamps | 295 MB |
+| `Oriel-Assets-2-Small-Things.zip` | 124 models: pictures, vases, books, clocks, tools, crates, street furniture | 278 MB |
+| `Oriel-Assets-3-Garden.zip` | 44 models, 131 with their versions: trees, shrubs, flowers, potted plants, rocks, gates, roller shutters | 400 MB |
+| `Oriel-Assets-4-Materials-and-Skies.zip` | 52 materials at 2k, 16 skies | 212 MB |
+| `Oriel-Assets-5-More-Materials.zip` | 111 more materials at 2k | 287 MB |
+
+The first four are the ones to begin with. A material takes about 28 MB in the library once Oriel has made it (half that with a graphics card), so the two packs of materials want 5 GB of room.
+
+```bash
+gh release download v1.0.0-rc7 -R asrivastava-curatorial-ws/Genesis -p 'Oriel-Assets-*.zip'
+mkdir -p ~/.local/share/Oriel/library
+for p in Oriel-Assets-*.zip; do unzip -nq "$p" -d ~/.local/share/Oriel/library; done    # or Add a pack…
+```
+
+## Packs of your own: a library in one file
 
 For computers without internet, for colleagues, or to offer for download: *Tools > Asset Library… > Save as a pack…* writes your library as a single `.zip`, and *Add a pack…* brings one in, in the background, on Linux or Windows.
 
@@ -62,8 +89,8 @@ For computers without internet, for colleagues, or to offer for download: *Tools
 - A pack holds the library's own folders, so it may as well be unpacked into the library folder by hand; Oriel takes it up when it starts next:
 
 ```bash
-unzip -n Oriel-Assets-Interior.zip -d ~/.local/share/Oriel/library                         # Linux
-tar -xf Oriel-Assets-Interior.zip -C "$env:APPDATA\Oriel\library"                          # Windows (PowerShell; make the folder first)
+unzip -n My-library.zip -d ~/.local/share/Oriel/library                         # Linux
+tar -xf My-library.zip -C "$env:APPDATA\Oriel\library"                          # Windows (PowerShell; make the folder first)
 ```
 
 - From a pack comes only what a library is made of: a model with a program inside it, or a file for another folder, is left out.

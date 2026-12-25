@@ -2,9 +2,9 @@
 """Download Oriel's library of free assets, from a terminal: the same as
 Tools > Asset Library in the program.
 
-    python3 oriel_assets.py                      the standard pack (about 700 MB)
-    python3 oriel_assets.py --size small         about 150 MB; or --size large, about 2.5 GB
-    python3 oriel_assets.py --size everything    all of Poly Haven and ambientCG: 20 GB or more, for a night
+    python3 oriel_assets.py                      the standard size (about 1.6 GB)
+    python3 oriel_assets.py --size small         about 170 MB; or --size large, about 5.7 GB
+    python3 oriel_assets.py --size everything    all of Poly Haven and ambientCG: about 30 GB, for a night
     python3 oriel_assets.py --only skies,materials
     python3 oriel_assets.py --list               show what would be downloaded, download nothing
     python3 oriel_assets.py --dest /some/folder  another library folder

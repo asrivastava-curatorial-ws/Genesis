@@ -28,7 +28,15 @@ Oriel is built on the [Genesis](https://github.com/Utopian-Academy/Genesis) edit
 
 ## What it makes
 
-The Interiors demo, rendered by Cycles inside the program (Draft quality, on two processor cores):
+A room made of the asset library that Oriel gets for you (all CC0), rendered by Cycles inside the program: the *Reading room* demo.
+
+![Reading room: a leather chair by the window, sun on the parquet, trees outside](docs/screenshots/demo_reading_room.jpg)
+
+| | |
+|---|---|
+| ![Reading room: the coffee table](docs/screenshots/demo_reading_room_table.jpg) | ![Reading room, evening](docs/screenshots/demo_reading_room_evening.jpg) |
+
+The Interiors demo, rendered the same way (Draft quality, on two processor cores):
 
 | | |
 |---|---|
@@ -56,7 +64,7 @@ The other demos, in real time, and the living room as a web walkthrough:
 |---|---|
 | **Build** | |
 | Import | GLB, glTF, FBX, OBJ, .blend, IFC, USD, Collada, 3DS, STL, PLY, Alembic, brought in again whenever the file changes; floor plans from images and PDFs at true scale; DXF and DWG drawings with their layers; real neighbourhoods from OpenStreetMap; large scenes kept light. |
-| Objects | 295 CC0 models with it; your own library; Poly Haven, ambientCG and BlendKit. Click where a thing goes, or drag it there. |
+| Objects | 295 CC0 models with it; **a library of realistic ones in one click, or in ready-made packs**; BlendKit; your own. Click where a thing goes, or drag it there. |
 | Materials | Drag one onto a surface. Real sizes, tiles and grout, layers, weathering, true relief, glass and wax. |
 | Light | Ten moods in one click; the real sun of any place and date; your own HDRI skies; volumetric clouds; rain, snow, wind, puddles, seasons. |
 | Nature | Painted plants, avenues and woods from one line, terrain, water. |

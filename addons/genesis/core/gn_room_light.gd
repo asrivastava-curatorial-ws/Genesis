@@ -41,6 +41,9 @@ const RANGE := 4.0
 ## Roles whose shapes are surroundings, not building: they bounce light where
 ## they are near, but do not decide how far the light is worked out.
 const SURROUNDINGS := ["ground", "terrain", "site", "scatter"]
+## And so does what grows: a room's light is not worked out over the garden
+## its window looks at.
+const GROWING := ["trees", "plants"]
 
 
 ## The scene's voxel light, when it has one.
@@ -64,7 +67,7 @@ static func _view_only(gi: GeometryInstance3D) -> bool:
 
 static func _in_surroundings(n: Node, root: Node) -> bool:
 	while n and n != root:
-		if str(n.get_meta(GnScene.ROLE, "")) in SURROUNDINGS:
+		if str(n.get_meta(GnScene.ROLE, "")) in SURROUNDINGS or str(n.get_meta(&"gn_category", "")) in GROWING:
 			return true
 		n = n.get_parent()
 	return false

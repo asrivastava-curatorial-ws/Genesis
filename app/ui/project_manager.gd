@@ -175,7 +175,7 @@ func _build_main() -> void:
 		row.add_child(Cards.picture(str(demo).trim_suffix(" demo"), about.get_slice(":", 0).get_slice(",", 0) if about != "" else "A demo",
 			Cards.load_picture(folder.path_join("thumbnail.jpg")), 270.0, _open_demo.bind(folder),
 			"%s%sOpens a copy in your projects folder, to change as you like." % [about, "\n\n" if about != "" else ""],
-			"kind_furniture" if "nterior" in str(demo) else ("kind_building" if "rchitect" in str(demo) else "page_set")))
+			"kind_furniture" if _demo_rank(demo) < 2 else ("kind_building" if "rchitect" in str(demo) else "page_set")))
 
 
 func _row() -> HFlowContainer:
@@ -207,7 +207,7 @@ func _fit() -> void:
 
 
 static func _demo_rank(demo: String) -> int:
-	return 0 if "nterior" in demo else (1 if "rchitect" in demo else 2)
+	return 0 if "eading" in demo else (1 if "nterior" in demo else (2 if "rchitect" in demo else 3))
 
 
 func _open_demo(source: String) -> void:

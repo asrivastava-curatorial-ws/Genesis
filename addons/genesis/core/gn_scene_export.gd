@@ -31,6 +31,7 @@ const GnWeather := preload("res://addons/genesis/core/gn_weather.gd")
 const Terrain := preload("res://addons/genesis/set/gn_terrain.gd")
 const GnMaterials := preload("res://addons/genesis/core/gn_materials.gd")
 const GnClouds := preload("res://addons/genesis/core/gn_clouds.gd")
+const GnPictures := preload("res://addons/genesis/core/gn_pictures.gd")
 
 const TONEMAPS := ["linear", "reinhard", "filmic", "aces", "agx"]
 const GLOW_BLEND := ["additive", "screen", "softlight", "replace", "mix"]
@@ -68,6 +69,8 @@ class Ctx:
 	## walkthrough's alternatives, of which a visitor shows one at a time).
 	var also_hidden := &""
 	var hidden := 0
+	## Large pictures go apart, not through Godot's glTF writer (null: they do go through it).
+	var pictures: GnPictures
 
 	func warn(text: String) -> void:
 		if not text in warnings:
@@ -93,6 +96,8 @@ static func export_scene(root: Node, dir: String, light := false, before_write :
 	ctx.out_root.name = "oriel"
 	ctx.probe = GnSurface.new(root)
 	ctx.also_hidden = also_hidden
+	if not before_write.is_valid():
+		ctx.pictures = GnPictures.new(not light)
 	for c in root.get_children():
 		_walk(ctx, c)
 	var scene := {
@@ -122,6 +127,8 @@ static func export_scene(root: Node, dir: String, light := false, before_write :
 	if err != OK or not FileAccess.file_exists(glb):
 		return {"error": "The scene could not be written for the renderer (error %d)." % err, "glb": "", "scene": {}, "warnings": ctx.warnings}
 	once_each(glb)
+	if ctx.pictures and ctx.pictures.put_in(glb) < 0:
+		return {"error": "The pictures of the materials could not be written for the renderer. Is the disk full?", "glb": "", "scene": {}, "warnings": ctx.warnings}
 	return {"error": "", "glb": glb, "scene": scene, "warnings": ctx.warnings}
 
 
@@ -614,6 +621,8 @@ static func _material_spec(ctx: Ctx, m: BaseMaterial3D) -> Dictionary:
 
 
 static func _snapshot_textures(ctx: Ctx, m: BaseMaterial3D) -> void:
+	if ctx.pictures:
+		ctx.pictures.hold_back(m)
 	for i in BaseMaterial3D.TEXTURE_MAX:
 		var t := m.get_texture(i)
 		if t == null:

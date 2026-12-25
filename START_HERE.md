@@ -54,7 +54,9 @@ Everything can be undone (**Ctrl+Z**). Oriel keeps unsaved work every few minute
 
 ## 3. The library
 
-*Objects > Get more > The whole library in one click…* (also *Tools > Asset Library…*) fetches skies, photographed materials and models from Poly Haven and ambientCG, all CC0: free for any use. Choose a size from *A taste* (about 150 MB) to *Everything* (20 GB or more), and go on working; it can be paused, and carries on the next time too.
+*Objects > Get more > The whole library in one click…* (also *Tools > Asset Library…*) fetches skies, photographed materials and models from Poly Haven and ambientCG, all CC0: free for any use. Choose a size from *A taste* (170 MB) to *Everything* (about 30 GB), and go on working; it can be paused, and carries on the next time too. *Standard* (1.6 GB) is what most projects want: 150 pieces of furniture, lamps, plants, trees and small things, 64 materials, 16 skies.
+
+Without internet, or to have it all at once: **ready-made packs** on the release page, brought in with *Add a pack…*. The *Reading room* on the start screen is made of nothing else.
 
 BlendKit's furniture and trees (a free account) are under *One thing at a time* on the same page. Your own models: *Objects > Add models of your own*. More in [docs/ASSET_LIBRARY.md](docs/ASSET_LIBRARY.md) and [docs/ONLINE_LIBRARY.md](docs/ONLINE_LIBRARY.md).
 

@@ -30,6 +30,7 @@ const GnFfmpeg := preload("res://addons/genesis/core/gn_ffmpeg.gd")
 const GnSite := preload("res://addons/genesis/core/gn_site.gd")
 const GnEnvironment := preload("res://addons/genesis/core/gn_environment.gd")
 const GnRoomLight := preload("res://addons/genesis/core/gn_room_light.gd")
+const GnPictures := preload("res://addons/genesis/core/gn_pictures.gd")
 const Picker := preload("res://app/runtime/picker.gd")
 const GnPaths := preload("res://addons/genesis/core/gn_paths.gd")
 const E2E := preload("res://app/e2e.gd")
@@ -442,6 +443,80 @@ func _surfaces_and_sky(root: Node) -> void:
 	check(str(world.get("kind")) in ["gradient", "hdri"], "clouds: Eevee and Cycles get the sky as a picture of itself, or the painted clouds where one cannot be made (%s)" % world.get("kind"))
 	GnHost.undo_redo().undo()
 	check(not GnClouds.is_volume_sky(env.sky.sky_material) and env.sky.process_mode == Sky.PROCESS_MODE_AUTOMATIC, "clouds: one undo step brings the painted sky back")
+	# Soft highlights: another tone curve, in the view as in Eevee, Cycles and the web walkthrough.
+	GnEnvironment.apply("soft_highlights", true)
+	var post: Dictionary = GnSceneExport.environment_spec().post
+	check(env.tonemap_mode == Environment.TONE_MAPPER_AGX and str(post.tonemap) == "agx" and float(post.white) > 10.0,
+		"light: soft highlights change the tone curve of the view and of the renderers (%s, white %s)" % [post.tonemap, post.white])
+	GnHost.undo_redo().undo()
+	check(env.tonemap_mode == Environment.TONE_MAPPER_ACES and str(GnSceneExport.environment_spec().post.tonemap) == "aces" \
+		and not bool(GnEnvironment.value("soft_highlights")), "light: and one undo step brings the crisp one back")
+
+
+# Large pictures do not go through Godot's glTF writer: each is packed by
+# itself, kept for the next render, and put into the finished file.
+func _pictures_apart() -> void:
+	var GnSceneExport = load("res://addons/genesis/core/gn_scene_export.gd")
+	var holder := Node3D.new()
+	App.scenes.root.add_child(holder)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var img := Image.create(512, 512, false, Image.FORMAT_RGB8)
+	for y in 32:
+		for x in 32:
+			img.fill_rect(Rect2i(x * 16, y * 16, 16, 16), Color(rng.randf(), rng.randf(), rng.randf()))
+	var finish_img := Image.create(512, 512, false, Image.FORMAT_RGB8)
+	finish_img.fill(Color(1.0, 0.6, 0.0))
+	var finish := ImageTexture.create_from_image(finish_img)
+	var grey := ImageTexture.create_from_image(Image.create(300, 300, false, Image.FORMAT_L8))
+	var mats: Array = []
+	for i in 3:
+		var mi := MeshInstance3D.new()
+		mi.name = "Panel %d" % i
+		var mat := StandardMaterial3D.new()
+		# (Two textures with the same picture in them.)
+		mat.albedo_texture = ImageTexture.create_from_image(img)
+		mat.uv1_scale = Vector3(2 + i, 2, 2)
+		mat.ao_enabled = i < 2
+		mat.ao_texture = finish if i < 2 else null
+		mat.roughness_texture = finish if i < 2 else grey      # one of its own: left to Godot
+		mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN if i < 2 else BaseMaterial3D.TEXTURE_CHANNEL_RED
+		var bm := BoxMesh.new()
+		bm.material = mat
+		mi.mesh = bm
+		mi.position.x = i * 2.0
+		holder.add_child(mi)
+		mats.append(mat)
+	var dir := OS.get_user_data_dir().path_join("glb_test_pictures")
+	for exact in [false, true]:
+		var ex: Dictionary = GnSceneExport.export_scene(holder, dir, not exact)
+		var state := GLTFState.new()
+		var err := GLTFDocument.new().append_from_file(str(ex.glb), state)
+		var sizes: Array = []
+		for t in state.get_images():
+			sizes.append(t.get_width() if t else 0)
+		sizes = sizes.filter(func(w): return w == 512)
+		var back: Array = state.get_materials()
+		var same := back.size() == 3
+		var lost := 0.0
+		for i in back.size():
+			var m := back[i] as BaseMaterial3D
+			same = same and m.albedo_texture != null and m.albedo_texture.get_width() == 512 and is_equal_approx(m.uv1_scale.x, 2.0 + i) and m.roughness_texture != null
+			if m.albedo_texture:
+				var got := m.albedo_texture.get_image()
+				if got.is_compressed():
+					got.decompress()
+				got.clear_mipmaps()
+				got.convert(Image.FORMAT_RGB8)
+				lost = maxf(lost, float(img.compute_image_metrics(got, false).mean))
+		check(str(ex.error) == "" and err == OK and same and sizes.size() == 2,
+			"pictures: three materials keep theirs on the way to the engine, each picture once (%s, %d of 512)" % [ex.error, sizes.size()])
+		check(lost == 0.0 if exact else lost < 6.0, "pictures: %s (mean difference %.2f of 255)" % ["exact for the finest renders" if exact else "hardly different when packed small", lost])
+	check(mats[0].albedo_texture.get_width() == 512 and mats[2].roughness_texture == grey, "pictures: the scene's own materials are left as they are")
+	var again := GnPictures.new()
+	again.hold_back(mats[1].duplicate())
+	check(again.packed == 0 and again.reused == 2, "pictures: packed once, and kept for the next render (%d new, %d from before)" % [again.packed, again.reused])
+	holder.free()
 
 
 # The walkthrough's walker (the same on a headset and on the screen): it
@@ -1071,6 +1146,15 @@ func _bounced_light(_root: Node) -> void:
 	var box_now := GnRoomLight.bounds(scene)
 	check(box_now.size.x >= 5.2 and box_now.size.x < 40.0 and box_now.size.z < 40.0 and GnRoomLight.fits(scene),
 		"room light: the box round what is built leaves the lawn out (%s)" % box_now.size)
+	var garden := Node3D.new()
+	garden.set_meta(&"gn_category", "trees")
+	var far_tree := MeshInstance3D.new()
+	far_tree.mesh = BoxMesh.new()
+	far_tree.position = Vector3(-60, 0, 0)
+	garden.add_child(far_tree)
+	scene.add_child(garden)
+	check(GnRoomLight.fits(scene) and GnRoomLight.bounds(scene).is_equal_approx(box_now), "room light: a tree in the garden does not make the room wider")
+	garden.free()
 	check(not GnEnvironment.bounce_is_stale() and GnRoomLight.node() == null, "room light: nothing is made, and nothing is missing, while light does not bounce")
 	GnEnvironment.apply("bounce", true)
 	var gi := GnRoomLight.node()
@@ -1315,6 +1399,7 @@ func _large_scenes(root: Node) -> void:
 	check(taken == 2 and read_err == OK and back.get_images().size() == 1 and back.get_materials().size() == 3 and FileAccess.get_file_as_bytes(glb).size() < size_before,
 		"big: a picture three materials share is written once (%d copies taken out), and the file still reads" % taken)
 	check(GnSceneExport.once_each(glb) == 0, "big: a file that is right is left alone")
+	_pictures_apart()
 	var m1 := StandardMaterial3D.new()
 	var m2 := StandardMaterial3D.new()
 	m1.resource_name = "Tyre"

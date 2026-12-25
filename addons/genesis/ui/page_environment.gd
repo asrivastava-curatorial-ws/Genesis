@@ -17,6 +17,7 @@ var _moods: OptionButton
 var _real: CheckBox
 var _volumetric: CheckBox
 var _bounce: CheckBox
+var _soft: CheckBox
 var _real_box: VBoxContainer
 var _place: OptionButton
 var _weather: OptionButton
@@ -46,6 +47,13 @@ func _init() -> void:
 	_controls.exposure = GnUi.slider(_body, "Brightness of the picture", -2.0, 5.0, 0.05,
 		func(v): GnEnvironment.apply("exposure", v), func(v): return "%+.1f EV" % v)
 	_controls.exposure.tooltip_text = "Exposure. A room lit through its windows wants about +3 EV when light bounces (below)."
+	_soft = CheckBox.new()
+	_soft.text = "Soft highlights"
+	_soft.tooltip_text = "Very bright things keep their colour and shape in place of turning plain white, as on film: the view through a window seen from inside, a lamp, sun on a pale wall. The picture is a little less contrasty."
+	_soft.toggled.connect(func(on):
+		if bool(GnEnvironment.value("soft_highlights")) != on:
+			GnEnvironment.apply("soft_highlights", on))
+	_body.add_child(_soft)
 	_bounce = CheckBox.new()
 	_bounce.text = "Light bounces (for rooms)"
 	_bounce.tooltip_text = "The sun and the sky light a surface only where they can reach it, and light goes on from surface to surface: a room is lit by its windows, by its lamps and by whatever glows in it, as in Eevee, Cycles and a baked web walkthrough. A room lit by daylight alone is as dark as in life: raise the exposure. In a scene up to some 40 m across the light is worked out again a moment after the scene has changed (the program stands still for a second or a few); a wider scene is lit a simpler way, which glowing surfaces take no part in. Asks more of the graphics card."
@@ -151,6 +159,7 @@ func refresh() -> void:
 	GnUi.select_text(_season, w.season)
 	_volumetric.set_pressed_no_signal(bool(GnEnvironment.value("volumetric_clouds")))
 	_bounce.set_pressed_no_signal(bool(GnEnvironment.value("bounce")))
+	_soft.set_pressed_no_signal(bool(GnEnvironment.value("soft_highlights")))
 	var real := bool(GnEnvironment.value("real_sun"))
 	_real.set_pressed_no_signal(real)
 	_real_box.visible = real

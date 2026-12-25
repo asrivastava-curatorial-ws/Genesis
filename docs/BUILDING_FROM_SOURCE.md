@@ -34,7 +34,7 @@ bash tools/build_tools.sh linux           # build/tools: FFmpeg, Real-ESRGAN, Li
 bash tools/build_tools.sh windows         # build/tools-windows
 bash tools/fetch_demo_assets.sh           # the Interiors demo's rooms, skies and surfaces (needs node, npm)
 bash tools/build_standalone.sh linux windows    # build/linux, build/windows; the Linux one tests itself
-ORIEL_DEMO_ROOMS=$PWD/genesis_data/external/demo_rooms build/linux/Oriel.x86_64 -- --make-demos ~/oriel-demos
+ORIEL_DEMO_ROOMS=$PWD/genesis_data/external/demo_rooms ORIEL_DEMO_LIBRARY=~/.local/share/Oriel/library build/linux/Oriel.x86_64 -- --make-demos ~/oriel-demos
 python3 tools/build_manual.py             # build/manual: the manual as one page
 ```
 

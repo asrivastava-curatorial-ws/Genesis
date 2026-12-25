@@ -8,7 +8,7 @@ This release was made and tested on one computer: Ubuntu 24.04, two processor co
 
 - **A real graphics card.** The 3D view, Eevee and the enlarger ran in software, Cycles on the processor. Finding the card, rendering and denoising on it (OptiX, CUDA, HIP, oneAPI), encoding films on it, the smaller pictures in its memory, and all speeds, are written from the makers' documentation and tried only as far as software goes. *Tools > Graphics Card…* and *Tools > What Oriel Uses… > Try them all* tell what works on yours.
 - **Windows.** The program, the engines and the tools are the official Windows builds of their projects, put together on Linux; every library they need was checked to be inside, and the installer's contents were read back. None of it has been run on Windows. `.github/workflows/packages.yml` does that when a release is published.
-- **The asset sources, live.** Poly Haven and ambientCG could not be reached: the library was fetched from local stand-ins that answer as those sites do, with pauses, breaks and a source that is away. BlendKit's search was refused by the network. The first real downloads will be yours.
+- **Part of the asset sources, live.** Poly Haven was fetched from for real: all 266 chosen models, 163 materials and 16 skies, turned into library items and looked at. ambientCG answered with its list, but its files come from an address that could not be reached; nor could the small pictures of the *Get more* page. BlendKit's search was refused by the network. Those were tried with local stand-ins that answer as the sites do.
 - **OpenStreetMap, live**: address search, map download, elevation and aerial photographs. A map file was brought in.
 - **A headset.** Walking in VR ran against Monado's simulated headset, the web walkthrough against Meta's headset emulator.
 - **A desktop's own file dialogs, and dropping files from a file manager.** The program's part of both was tested. If your desktop's dialog misbehaves, switch it off in *Preferences*.
@@ -23,7 +23,9 @@ This release was made and tested on one computer: Ubuntu 24.04, two processor co
 ## The library
 
 - 295 models come with Oriel, simple ones among them (the trees are stand-ins), and 14 materials it draws itself. Photographed materials and better trees come with *The whole library in one click* and BlendKit.
-- The sizes given are estimates. *Everything* is thousands of downloads: hours, and twice its size on the disk with what Oriel makes of it.
+- The sizes given are estimates. *Everything* is thousands of downloads, and takes hours.
+- Poly Haven has few modern sofas and beds, no kitchens and few cars; BlendKit (a free account) has many.
+- Very large trees (a million triangles and more) are made lighter as they come in: from close by, their leaves are larger than in life.
 - BlendKit's procedural materials (no pictures) become their flat colour.
 - Scenes that use the older downloaded library (`tools/setup.py`) open with stand-ins where it is missing; saving keeps every reference.
 
@@ -36,7 +38,7 @@ This release was made and tested on one computer: Ubuntu 24.04, two processor co
 - **Light patterns from glass and water** come from the sun and lamps through ponds, pools and *Solid glass*, not from the sea or off mirrors.
 - **The light mixer** needs Cycles; lamps are mixed by group or by name.
 - One render at a time; there is no queue. A stopped photoreal film carries on where it stopped.
-- A photoreal render is a second program beside Oriel. Without a graphics card, everything it would hold is in the computer's own memory: 16 GB to work in comfort.
+- A photoreal render is a second program beside Oriel. Without a graphics card, everything it would hold is in the computer's own memory: 16 GB to work in comfort. A room of sixty models with 2k pictures took 4.6 GB in Oriel and 3.4 GB in Cycles.
 
 ## The 3D view
 

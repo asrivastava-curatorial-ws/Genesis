@@ -47,7 +47,7 @@ static func make(dest: String, kinds: Array, host: Node, progress := Callable(),
 	var known: Dictionary = GnOnline.manifest().assets
 	for k in known:
 		for p in [known[k].get("result", "")] + known[k].get("results", []):
-			by_result[str(p)] = k
+			by_result[_short(str(p))] = k
 	# What goes in: [kind, its file, its name].
 	var jobs: Array = []
 	if "models" in kinds:
@@ -90,7 +90,7 @@ static func make(dest: String, kinds: Array, host: Node, progress := Callable(),
 		if cancelled.is_valid() and cancelled.call():
 			out.error = "Stopped."
 			break
-		var key: String = by_result.get(file, "own:%s" % file.trim_prefix(lib + "/").get_basename())
+		var key: String = by_result.get(_short(file), "own:%s" % file.trim_prefix(lib + "/").get_basename())
 		var entry: Dictionary = known.get(key, {}).duplicate(true)
 		if kind == "materials":
 			var got: Dictionary = await GnOnline._aside(_pictures_of.bind(file))
@@ -118,7 +118,7 @@ static func make(dest: String, kinds: Array, host: Node, progress := Callable(),
 					_put(zip, f.trim_prefix(lib + "/"), FileAccess.get_file_as_bytes(f), out)
 			if known.has(key) and not list.assets.has(key):
 				entry["result"] = file.trim_prefix(lib + "/")
-				entry["results"] = entry.get("results", []).map(func(p): return str(p).trim_prefix(lib + "/"))
+				entry["results"] = entry.get("results", []).map(func(p): return _short(str(p)))
 				entry["files"] = []
 				list.assets[key] = entry
 		out[kind] += 1
@@ -139,6 +139,12 @@ static func make(dest: String, kinds: Array, host: Node, progress := Callable(),
 	if out.error != "" and FileAccess.file_exists(tmp):
 		DirAccess.remove_absolute(tmp)
 	return out
+
+
+# A thing in the library by its folder and name: a library that was moved, or
+# came in a pack, may say in its records where it used to be.
+static func _short(path: String) -> String:
+	return path.get_base_dir().get_file().path_join(path.get_file())
 
 
 static func _put(zip: ZIPPacker, at: String, data: PackedByteArray, out: Dictionary, squeeze := false) -> bool:
