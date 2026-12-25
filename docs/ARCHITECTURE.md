@@ -75,6 +75,7 @@ Most of the original coupling went through `GnScene` (194 calls in 33 files), so
 | Smaller pictures on the card | `gn_press.gd` (a BC7 encoder in a compute shader), `press_service.gd` |
 | The library in one click | `library_service.gd`, `library_dialog.gd`, `gn_online.gd` (`plan_pack`) |
 | Programs that come along | `gn_tools.gd`, `gn_ffmpeg.gd` (`encoder_for`, `run`), `gn_cad_import.gd`, `oriel_pdf.py`; `self_check.gd` tries them all |
+| The engine, without waiting for it | `gn_blender.gd` reads what it is from `engine/VERSION.txt`; it is started for a job, never to ask. Its Python runs with `GnPaths.PYTHON` (`-I -X utf8`), so names in any script pass on Windows too |
 | Packages | `tools/lay_out.sh`, `build_appimage.sh`, `build_deb.sh`, `build_windows_installer.sh`, `packaging/` |
 
 `tests/app/interface_tests.gd` checks the colours against WCAG's contrast rule, every menu entry and key, every page's width, templates, moods, exhibits, the first steps and the search; `library_tests.gd` fetches the library from a stand-in server with breaks and pauses.

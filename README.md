@@ -37,7 +37,7 @@ The Interiors demo, rendered by Cycles inside the program (Draft quality, on two
 
 The rooms are by Jay-Artist and Wig42 (CC BY 3.0), SlykDrako and Mareck (CC0), from Benedikt Bitterli's *Rendering Resources*.
 
-Two of the beginnings a new project can have, also with Cycles:
+Two of the beginnings a new project can have, the hall with Cycles and the stage in real time:
 
 | | |
 |---|---|
