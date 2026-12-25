@@ -14,7 +14,7 @@ extends RefCounted
 #                  files beside it; they are found there)
 #   .fbx           the engine's FBX reader (ufbx)
 #   .obj           read here: geometry, normals, texture coordinates, groups,
-#                  and the colours and colour maps of its .mtl
+#                  and the colours and pictures of its .mtl
 #   .blend         Blender, run in the background, writes a .glb first
 #   .usd .usda .usdc .usdz, .abc, .ply, .stl
 #                  the built-in Blender engine reads them and writes a .glb
@@ -797,7 +797,10 @@ static func _read_mtl(path: String) -> Dictionary:
 		var parts := line.split(" ", false)
 		if parts.is_empty():
 			continue
-		match parts[0]:
+		var word := parts[0]
+		if word.to_lower() in ["map_bump", "bump", "norm", "map_kn", "map_pr", "map_ns"]:
+			word = "relief or finish"
+		match word:
 			"newmtl":
 				mat = _plain_material(line.substr(7).strip_edges())
 				out[mat.resource_name] = mat
@@ -817,6 +820,24 @@ static func _read_mtl(path: String) -> Dictionary:
 					var img := Image.load_from_file(img_path)
 					if img and not img.is_empty():
 						mat.albedo_texture = ImageTexture.create_from_image(img)
+			"relief or finish":
+				# Many programs put a normal map where the format wants a height
+				# map, and a roughness map where it wants a shininess map. What
+				# they are, their names say; the other kinds are left out.
+				var called := parts[-1].get_file().get_basename().to_lower()
+				var normal := called.contains("normal") or called.contains("_nor") or called.contains("_nrm")
+				if mat == null or not (normal or called.contains("rough")):
+					continue
+				var img := Image.load_from_file(path.get_base_dir().path_join(parts[-1]))
+				if img == null or img.is_empty():
+					continue
+				if normal:
+					mat.normal_enabled = true
+					mat.normal_texture = ImageTexture.create_from_image(img)
+				else:
+					mat.roughness = 1.0
+					mat.roughness_texture = ImageTexture.create_from_image(img)
+					mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 	return out
 
 

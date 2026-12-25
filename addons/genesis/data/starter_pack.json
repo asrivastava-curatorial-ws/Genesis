@@ -6,6 +6,11 @@
 		"large": {"fetch_mb": 5708, "disk_mb": 8000, "skies": 32, "materials": 223, "models": 266},
 		"everything": {"fetch_mb": 30000, "disk_mb": 32000, "skies": 0, "materials": 0, "models": 0}
 	},
+	"widths": {
+		"about": "How wide one picture of ambientCG's is in life, in metres, where ambientCG does not say, or where what is on it says otherwise (a course of bricks is some 8 cm, a strip of parquet 7): for these, and else for their kind.",
+		"these": {"Bricks097": 2.6, "Bricks101": 1.9, "Bricks104": 1.9, "CorrugatedSteel009": 2.3, "Fabric030": 0.5, "Fabric083": 0.3, "PavingStones142": 1.4, "PavingStones150": 1.8, "WoodFloor070": 1.2},
+		"kinds": {"Asphalt": 2.0, "Bricks": 2.0, "Carpet": 1.2, "Concrete": 2.4, "Cork": 0.6, "CorrugatedSteel": 2.4, "DiamondPlate": 1.0, "Fabric": 0.4, "Facade": 6.0, "Grass": 1.4, "Gravel": 1.6, "Ground": 2.5, "Ice": 2.0, "Leather": 0.5, "Marble": 1.5, "Metal": 1.0, "MetalPlates": 2.0, "Moss": 1.0, "Onyx": 1.5, "PaintedBricks": 2.0, "PaintedMetal": 1.0, "PaintedPlaster": 2.4, "PaintedWood": 1.2, "Paper": 0.5, "PavingStones": 2.0, "Planks": 2.0, "Plaster": 2.4, "Road": 7.5, "Rock": 2.0, "RoofingTiles": 2.5, "Rust": 1.0, "Sand": 2.0, "Snow": 2.0, "Terrazzo": 1.0, "ThatchedRoof": 2.0, "Tiles": 1.2, "Travertine": 1.2, "Wallpaper": 0.6, "Wicker": 0.3, "Wood": 0.8, "WoodFloor": 1.6, "WoodSiding": 2.0}
+	},
 	"groups": [
 		{
 			"source": "polyhaven",

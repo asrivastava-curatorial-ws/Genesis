@@ -95,7 +95,7 @@ if len(sys.argv) > 3 and sys.argv[3] == "many":
                 with zipfile.ZipFile(os.path.join(files, name + ".zip"), "w") as z:
                     for m in ("Color", "NormalGL", "Roughness"):
                         z.write(jpg, "%s_1K-JPG_%s.png" % (name, m))
-            assets.append({"id": name, "title": name, "dimensions": {"x": 150, "y": 150}, "tags": ["concrete"],
-                           "downloads": [{"attribute": "1K-JPG", "url": base + name + ".zip"}, {"attribute": "2K-JPG", "url": base + name + ".zip"}]})
+            assets.append({"id": name, "title": name, "dimensions": {"width": 150, "height": 75, "depth": 0}, "tags": ["concrete"],
+                           "downloads": [{"attributes": "1K-JPG", "url": base + name + ".zip"}, {"attributes": "2K-JPG", "url": base + name + ".zip"}]})
         json.dump({"assets": assets}, open(os.path.join(files, "acg_assets_%d.json" % page), "w"))
 print("fixtures in", files)

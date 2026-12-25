@@ -101,7 +101,7 @@ func _init() -> void:
 	packs.add_child(without)
 	var ready_made := LinkButton.new()
 	ready_made.text = "Ready-made packs"
-	ready_made.tooltip_text = "On Oriel's release page: five packs with 266 models, 163 materials and 16 skies, all CC0 (1.5 GB). Download them on any computer, then “Add a pack”."
+	ready_made.tooltip_text = "On Oriel's release page: five packs with 266 models, 223 materials and 16 skies, all CC0 (1.6 GB). Download them on any computer, then “Add a pack”."
 	ready_made.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	ready_made.pressed.connect(func(): OS.shell_open(RELEASES))
 	packs.add_child(ready_made)

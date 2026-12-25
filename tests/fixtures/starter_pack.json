@@ -1,5 +1,6 @@
 {
   "about": "Oriel's starter pack: the most useful free skies, materials and models, chosen by what architects and event designers reach for first, topped up with each source's most downloaded assets. Used by Assets > Online > Starter pack and by tools/oriel_assets.py. Sizes: small about 150 MB, standard about 700 MB, large about 2.5 GB.",
+  "widths": {"these": {"Bricks097": 2.6}, "kinds": {"Bricks": 2.0, "Fabric": 0.4}},
   "groups": [
     {
       "source": "polyhaven", "kind": "skies",

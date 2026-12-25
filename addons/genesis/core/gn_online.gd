@@ -27,7 +27,7 @@ const GnBlender := preload("res://addons/genesis/core/gn_blender.gd")
 const PH_API := "https://api.polyhaven.com"
 const PH_THUMB := "https://cdn.polyhaven.com/asset_img/thumbs/%s.png?width=256&height=256"
 const ACG_API := "https://ambientcg.com/api/v3/assets"
-const ACG_GET := "https://ambientcg.com/get?file=%s_%s-%s.zip"
+const ACG_GET := "https://ambientcg.com/get?file=%s_%s.zip"
 const STARTER := "res://addons/genesis/data/starter_pack.json"
 const KINDS := ["models", "materials", "skies"]
 const SOURCES := {"blendkit": "BlendKit", "polyhaven": "Poly Haven", "ambientcg": "ambientCG"}
@@ -636,21 +636,38 @@ static func _pick(tree: Variant, res: String, formats: Array) -> Dictionary:
 	return {}
 
 
-static func _acg_get(item: Dictionary, res: String, host: Node, progress: Callable, cancelled: Callable) -> Dictionary:
-	var R := res.to_upper()
-	var fmt := "HDR" if item.kind == "skies" else ("glTF" if item.kind == "models" else "JPG")
-	var url := ACG_GET % [item.id, R, fmt]
-	# Prefer the link the API gave for this resolution and format.
-	var dl = item.get("downloads")
-	if dl is Array:
-		for d in dl:
-			if d is Dictionary and str(d.get("attributes", d.get("attribute", ""))).to_upper() == "%s-%s" % [R, fmt.to_upper()]:
+# How wide a material's picture is in life, in metres: as ambientCG says (in
+# centimetres; it does for about half of them), else as the pack's list has it
+# for this one or for its kind ("Bricks" of "Bricks097").
+static func _acg_width(id: String, dims: Variant) -> float:
+	var known: Dictionary = starter_pack().get("widths", {})
+	if (known.get("these", {}) as Dictionary).has(id):
+		return float(known.these[id])
+	if dims is Dictionary and float(dims.get("width", 0)) > 0.0:
+		return float(dims.width) / 100.0
+	var kind := RegEx.create_from_string("^[A-Za-z]+").search(id)
+	return float((known.get("kinds", {}) as Dictionary).get(kind.get_string() if kind else "", 2.0))
+
+
+# What ambientCG calls the download of a size, and where it is: a material
+# "2K-JPG", a sky "2K", a model "SQ-2K-JPG" (there is a coarser "LQ" too).
+static func _acg_link(item: Dictionary, size: String) -> Array:
+	var names: Array = {"skies": [size], "models": ["SQ-%s-JPG" % size, "LQ-%s-JPG" % size]}.get(str(item.kind), ["%s-JPG" % size])
+	var there: Variant = item.get("downloads")
+	for name in names:
+		for d in there if there is Array else []:
+			if d is Dictionary and str(d.get("attributes", d.get("attribute", ""))).to_upper() == name:
 				for k in ["url", "downloadLink", "link"]:
 					if str(d.get(k, "")).begins_with("http"):
-						url = str(d[k])
+						return [name, str(d[k])]
+	return [names[0], ACG_GET % [item.id, names[0]]]
+
+
+static func _acg_get(item: Dictionary, res: String, host: Node, progress: Callable, cancelled: Callable) -> Dictionary:
+	var link := _acg_link(item, res.to_upper())
 	var src := online_dir().path_join("ambientcg").path_join(str(item.id))
-	var zip := src.path_join("%s_%s-%s.zip" % [item.id, R, fmt])
-	var r: Dictionary = await GnDownload.fetch(url, zip, host, {"progress": progress, "cancelled": cancelled})
+	var zip := src.path_join("%s_%s.zip" % [item.id, link[0]])
+	var r: Dictionary = await GnDownload.fetch(link[1], zip, host, {"progress": progress, "cancelled": cancelled})
 	if not r.ok:
 		return {"error": r.error}
 	var reader := ZIPReader.new()
@@ -663,7 +680,10 @@ static func _acg_get(item: Dictionary, res: String, host: Node, progress: Callab
 		var lower := f.to_lower()
 		var dest := src.path_join(f.get_file())
 		var which := ""
-		if lower.ends_with("_color.jpg") or lower.ends_with("_color.png"):
+		if item.kind == "models":
+			# (An .obj with its .mtl, and the pictures that names.)
+			which = "file" if lower.get_extension() in ["obj", "mtl", "jpg", "gltf", "glb", "bin"] else ""
+		elif lower.ends_with("_color.jpg") or lower.ends_with("_color.png"):
 			which = "albedo"
 		elif lower.contains("_normalgl."):
 			which = "normal"
@@ -673,8 +693,7 @@ static func _acg_get(item: Dictionary, res: String, host: Node, progress: Callab
 			which = "ao"
 		elif lower.contains("_displacement."):
 			which = "height"
-		elif lower.ends_with(".hdr") or lower.ends_with(".exr") or lower.ends_with(".gltf") or lower.ends_with(".glb") or lower.ends_with(".bin") \
-				or (item.kind == "models" and (lower.ends_with(".jpg") or lower.ends_with(".png"))):
+		elif lower.ends_with(".hdr") or lower.ends_with(".exr"):
 			which = "file"
 		if which == "":
 			continue
@@ -690,28 +709,31 @@ static func _acg_get(item: Dictionary, res: String, host: Node, progress: Callab
 		"materials":
 			if not maps.has("albedo"):
 				return {"error": "The download of %s had no colour map." % item.name}
-			var tile := 2.0
-			var dims = item.get("dimensions")
-			if dims is Dictionary and float(dims.get("x", 0)) > 0.0:
-				tile = float(dims.x) / 100.0
-			return {"result": await _aside(make_material.bind(str(item.id), maps, tile, item)), "files": out_files}
+			return {"result": await _aside(make_material.bind(str(item.id), maps, _acg_width(str(item.id), item.get("dimensions")), item)), "files": out_files}
 		"skies":
+			var dest := library().path_join("skies").path_join("%s.hdr" % item.id)
+			DirAccess.make_dir_recursive_absolute(dest.get_base_dir())
 			for f in out_files:
 				if str(f).ends_with(".hdr"):
-					var dest := library().path_join("skies").path_join("%s.hdr" % item.id)
-					DirAccess.make_dir_recursive_absolute(dest.get_base_dir())
 					DirAccess.copy_absolute(f, dest)
-					_write_licence(dest.get_basename() + ".license.json", item)
-					return {"result": dest, "files": out_files}
-			return {"error": "The sky of %s came without an .hdr file." % item.name}
+				elif str(f).ends_with(".exr"):
+					# (Oriel's skies are .hdr files; the engine that comes with it reads the other kind.)
+					var c: Dictionary = await GnBlender.convert(host, {"mode": "hdr", "input": f, "output": dest})
+					if str(c.get("error", "")) != "":
+						return {"error": c.error}
+				else:
+					continue
+				_write_licence(dest.get_basename() + ".license.json", item)
+				return {"result": dest, "files": out_files}
+			return {"error": "The sky of %s came without its picture." % item.name}
 		"models":
 			for f in out_files:
-				if str(f).ends_with(".gltf") or str(f).ends_with(".glb"):
-					var add: Dictionary = await _aside(GnAssets.add_to_user_library.bind(f, "props", str(item.name), _licence_record(item)))
+				if str(f).get_extension() in ["obj", "gltf", "glb"]:
+					var add: Dictionary = await _aside(GnAssets.add_to_user_library.bind(f, "props", str(item.name).trim_prefix("3D "), _licence_record(item)))
 					if str(add.error) != "" and not str(add.error).contains("already has"):
 						return {"error": add.error}
 					return {"result": add.path, "files": out_files}
-			return {"error": "The model %s came without a glTF file." % item.name}
+			return {"error": "%s came without a model Oriel can read." % item.name}
 	return {"error": "Unknown kind."}
 
 
@@ -758,7 +780,7 @@ static func make_material(id: String, maps: Dictionary, tile_m: float, item: Dic
 	var dir := library().path_join("materials")
 	var tex_dir := dir.path_join(id)
 	DirAccess.make_dir_recursive_absolute(tex_dir)
-	var s := 1.0 / maxf(tile_m, 0.05)
+	var times := Vector2i.ZERO
 	var press := GnPress.new()
 	var pictures: Array = []
 	var lines := PackedStringArray(["resource_name = %s" % var_to_str(str(item.get("name", id)))])
@@ -774,6 +796,9 @@ static func make_material(id: String, maps: Dictionary, tile_m: float, item: Dic
 		var img := Image.load_from_file(maps[k[0]])
 		if img == null or img.is_empty():
 			continue
+		if times == Vector2i.ZERO:
+			times = _to_square(img.get_width(), img.get_height())
+		img = _side_by_side(img, times, 1024 if k[0] in ["ao", "height"] else 2048)
 		# (One number a dot, in one channel: a third of the size, here and on the graphics card.
 		# Hollows and heights are broad things: half as fine is as good.)
 		if k[0] in ["roughness", "ao", "height"]:
@@ -788,6 +813,7 @@ static func make_material(id: String, maps: Dictionary, tile_m: float, item: Dic
 		elif k[0] == "ao":
 			lines.append("ao_enabled = true")
 		lines.append("%s = ExtResource(\"%d\")" % [k[1], pictures.size()])
+	var s := 1.0 / maxf(tile_m * maxi(times.x, 1), 0.05)
 	lines.append("uv1_scale = %s" % var_to_str(Vector3(s, s, s)))
 	lines.append_array(["uv1_triplanar = true", "uv1_world_triplanar = true",
 		"texture_filter = %d" % BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC])
@@ -803,6 +829,46 @@ static func make_material(id: String, maps: Dictionary, tile_m: float, item: Dic
 	f.close()
 	_write_licence(dir.path_join("%s.license.json" % id), item)
 	return path
+
+
+# How often a picture has to be laid side by side, across and down, to make a
+# square. A material is laid on from every side at one scale, so a picture
+# twice as wide as high (many are: walls, planks) would come out squashed.
+static func _to_square(w: int, h: int) -> Vector2i:
+	var best := Vector2i.ONE
+	var off := maxf(w, h) / minf(w, h) - 1.0
+	for all in range(2, 26):
+		if off < 0.05:
+			break
+		for n in range(1, 6):
+			if all % n != 0 or all / n > 5:
+				continue
+			var wide := float(n * w)
+			var high := float(all / n * h)
+			var e := maxf(wide, high) / minf(wide, high) - 1.0
+			if e < off - 0.02:
+				off = e
+				best = Vector2i(n, all / n)
+	return best
+
+
+static func _side_by_side(img: Image, times: Vector2i, most: int) -> Image:
+	if times == Vector2i.ONE:
+		return img
+	if img.is_compressed():
+		img.decompress()
+	img.clear_mipmaps()
+	var side := mini(most, maxi(img.get_width() * times.x, img.get_height() * times.y))
+	var piece := Vector2i(ceili(float(side) / times.x), ceili(float(side) / times.y))
+	if img.get_size() != piece:
+		img.resize(piece.x, piece.y, Image.INTERPOLATE_LANCZOS)
+	var out := Image.create(piece.x * times.x, piece.y * times.y, false, img.get_format())
+	for x in times.x:
+		for y in times.y:
+			out.blit_rect(img, Rect2i(Vector2i.ZERO, piece), Vector2i(x * piece.x, y * piece.y))
+	if out.get_width() != side or out.get_height() != side:
+		out.resize(side, side, Image.INTERPOLATE_LANCZOS)
+	return out
 
 
 ## The user's own material presets (from the online library).

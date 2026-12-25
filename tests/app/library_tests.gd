@@ -127,6 +127,7 @@ func _run() -> void:
 	check(service.total == 24 and service.done >= 22, "with ambientCG away, what Poly Haven has still comes (%d of %d)" % [service.done, service.total])
 	check(not LibraryService.so_far().finished and service.line.contains("ambientCG"), "and it says what is missing (%s)" % service.line)
 	_lists()
+	_sizes()
 	await _models(service)
 	print("LIBRARY_TEST RESULT %d checks, %d failed" % [_checks, _fails])
 	quit(1 if _fails > 0 else 0)
@@ -235,6 +236,49 @@ func _packs(service: Node) -> void:
 
 
 # The hand-picked lists themselves.
+# Materials as large as they are in life, whatever the shape of their pictures.
+func _sizes() -> void:
+	var first := load(GnOnline.user_materials()[0]) as BaseMaterial3D
+	var many: Array = GnOnline.user_materials().filter(func(p): return p.get_file().begins_with("Many"))
+	check(many.is_empty() or is_equal_approx((load(many[0]) as BaseMaterial3D).uv1_scale.x, 1.0 / 1.5), "a material is as wide as its source says (%s)" % [first.uv1_scale if many.is_empty() else (load(many[0]) as BaseMaterial3D).uv1_scale])
+	var none := {"width": 0, "height": 0, "depth": 0}
+	check(is_equal_approx(GnOnline._acg_width("Bricks097", none), 2.6) and is_equal_approx(GnOnline._acg_width("Bricks001", none), 2.0)
+		and is_equal_approx(GnOnline._acg_width("Fabric002A", {"width": 40, "height": 40}), 0.4) and is_equal_approx(GnOnline._acg_width("Unheard001", null), 2.0),
+		"where it does not say, the list knows, or its kind does")
+	check(GnOnline._to_square(2048, 1024) == Vector2i(1, 2) and GnOnline._to_square(1024, 2048) == Vector2i(2, 1) and GnOnline._to_square(2048, 512) == Vector2i(1, 4)
+		and GnOnline._to_square(1350, 2048) == Vector2i(3, 2) and GnOnline._to_square(2048, 2018) == Vector2i.ONE, "a picture that is not square is laid side by side until it is")
+	var at_ := OS.get_user_data_dir().path_join("library_tests_wall")
+	DirAccess.make_dir_recursive_absolute(at_)
+	for spec in [["wall_wide", 256, 128, 2.4, 2.4], ["wall_high", 128, 256, 1.25, 2.5]]:
+		var img := Image.create(spec[1], spec[2], false, Image.FORMAT_RGB8)
+		img.fill(Color(0.2, 0.2, 0.2))
+		img.fill_rect(Rect2i(0, 0, 32, 32), Color(0.9, 0.3, 0.1))
+		img.save_png(at_.path_join(spec[0] + ".png"))
+		var m := load(GnOnline.make_material(spec[0], {"albedo": at_.path_join(spec[0] + ".png")}, spec[3], {"name": spec[0], "license": "CC0-1.0", "source": "own", "id": spec[0], "author": "", "url": ""})) as BaseMaterial3D
+		var got := m.albedo_texture.get_image()
+		if got.is_compressed():
+			got.decompress()
+		var again := Vector2i(16, 144) if spec[1] > spec[2] else Vector2i(144, 16)
+		check(got.get_size() == Vector2i(256, 256) and is_equal_approx(m.uv1_scale.x, 1.0 / spec[4]) and got.get_pixel(16, 16).r > 0.8 and got.get_pixelv(again).r > 0.8 and got.get_pixel(100, 100).r < 0.3,
+			"%s: bricks stay as wide as they are (%s, %.2f m)" % [spec[0], got.get_size(), 1.0 / m.uv1_scale.x])
+	# ambientCG names a sky, a model and a material each its own way.
+	var offers := [{"attributes": "1K", "url": "http://x/sky"}, {"attributes": "LQ-1K-JPG", "url": "http://x/coarse"}, {"attributes": "1K-JPG", "url": "http://x/jpg"}]
+	check(GnOnline._acg_link({"kind": "skies", "id": "Day1", "downloads": offers}, "1K") == ["1K", "http://x/sky"]
+		and GnOnline._acg_link({"kind": "models", "id": "3DPear1", "downloads": offers}, "1K") == ["LQ-1K-JPG", "http://x/coarse"]
+		and GnOnline._acg_link({"kind": "materials", "id": "Wood1", "downloads": offers}, "1K") == ["1K-JPG", "http://x/jpg"]
+		and GnOnline._acg_link({"kind": "materials", "id": "Wood1"}, "2K") == ["2K-JPG", "https://ambientcg.com/get?file=Wood1_2K-JPG.zip"], "a download is asked for by the name it has there")
+	# The pictures an .obj file's .mtl names: colour, and what is a normal or a roughness map by its name.
+	Image.create(8, 8, false, Image.FORMAT_RGB8).save_jpg(at_.path_join("pear_NormalGL.jpg"))
+	Image.create(8, 8, false, Image.FORMAT_RGB8).save_jpg(at_.path_join("pear_Roughness.jpg"))
+	Image.create(8, 8, false, Image.FORMAT_RGB8).save_jpg(at_.path_join("pear_height.jpg"))
+	var mtl := FileAccess.open(at_.path_join("pear.mtl"), FileAccess.WRITE)
+	mtl.store_string("newmtl a\nmap_bump -bm 1 pear_NormalGL.jpg\nmap_Ns pear_Roughness.jpg\nnewmtl b\nmap_Bump pear_height.jpg\n")
+	mtl.close()
+	var worn: Dictionary = load("res://addons/genesis/core/gn_model_import.gd")._read_mtl(at_.path_join("pear.mtl"))
+	check(worn.a.normal_enabled and worn.a.normal_texture != null and worn.a.roughness_texture != null and worn.a.roughness == 1.0 and not worn.b.normal_enabled, "an .obj file brings its normal and roughness maps, and a height map is not taken for one")
+	_rm(at_)
+
+
 func _lists() -> void:
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(GnOnline.STARTER))
 	check(d is Dictionary and d.groups.size() >= 4, "the program's own list of assets can be read")

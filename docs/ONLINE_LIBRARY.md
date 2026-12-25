@@ -6,7 +6,7 @@
 |---|---|---|---|
 | **BlendKit** (blendkit.com, formerly BlenderKit) | tens of thousands of models, materials and skies; many free, more for subscribers | royalty-free or CC0, shown with each asset | a free BlendKit account to download |
 | **Poly Haven** (polyhaven.com) | skies (HDRIs), scanned materials, models | CC0 (public domain); powered by Poly Haven | none |
-| **ambientCG** (ambientcg.com) | materials, skies | CC0 | none |
+| **ambientCG** (ambientcg.com) | materials, skies, some thirty models (fruit, bread, a tree stump) | CC0 | none |
 
 Choose where from and what, search (or leave the search empty to see the most popular), pick one, choose a size (1k, 2k, 4k) and **Download to my library**. Then:
 
@@ -62,17 +62,17 @@ oriel --get-assets --only skies --size large
 
 ## Ready-made packs
 
-Five packs with the *Large* size's models and Poly Haven's materials, ready to use, are on [Oriel's release page](https://github.com/asrivastava-curatorial-ws/Genesis/releases) for computers that cannot reach the sources, or to have it all at once. Each works by itself: *Tools > Asset Library… > Add a pack…* takes one, or all of them at once. All CC0.
+Five packs with the *Large* size's 266 models and 223 materials, and 16 skies, ready to use, are on [Oriel's release page](https://github.com/asrivastava-curatorial-ws/Genesis/releases) for computers that cannot reach the sources, or to have it all at once. Each works by itself: *Tools > Asset Library… > Add a pack…* takes one, or all of them at once. All CC0.
 
 | Pack | What is in it | Size |
 |---|---|---|
 | `Oriel-Assets-1-Furniture-and-Lamps.zip` | 98 models: sofas, chairs, tables, desks, shelves, cupboards, lamps | 295 MB |
 | `Oriel-Assets-2-Small-Things.zip` | 124 models: pictures, vases, books, clocks, tools, crates, street furniture | 278 MB |
 | `Oriel-Assets-3-Garden.zip` | 44 models, 131 with their versions: trees, shrubs, flowers, potted plants, rocks, gates, roller shutters | 400 MB |
-| `Oriel-Assets-4-Materials-and-Skies.zip` | 52 materials at 2k, 16 skies | 212 MB |
-| `Oriel-Assets-5-More-Materials.zip` | 111 more materials at 2k | 287 MB |
+| `Oriel-Assets-4-Materials-and-Skies.zip` | 64 materials at 2k, 16 skies: the *Standard* size's | 233 MB |
+| `Oriel-Assets-5-More-Materials.zip` | 159 more materials at 2k | 413 MB |
 
-The first four are the ones to begin with. A material takes about 28 MB in the library once Oriel has made it (half that with a graphics card), so the two packs of materials want 5 GB of room.
+The first four are the ones to begin with. A material takes about 28 MB in the library once Oriel has made it (half that with a graphics card), so the two packs of materials want 6 GB of room.
 
 ```bash
 gh release download v1.0.0-rc7 -R asrivastava-curatorial-ws/Genesis -p 'Oriel-Assets-*.zip'

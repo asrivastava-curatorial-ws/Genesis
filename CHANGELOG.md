@@ -20,8 +20,8 @@ A new interface, made for people opening such a program for the first time; ever
 
 ### Realistic assets, in one go
 - *Tools > Asset Library…* gets **a library chosen by hand**, looked at piece by piece: furniture, lamps, plants, trees, the small things that make a room look lived in, the materials buildings are made of, skies. *A taste* (170 MB), *Standard* (1.6 GB: 150 models, 64 materials, 16 skies), *Large* (5.7 GB: 266 models, 223 materials, 32 skies), or everything Poly Haven and ambientCG have. All CC0, fetched while you work, four things at a time; it pauses, and carries on after a break or a restart.
-- **Packs**: a library in one `.zip`. *Add a pack…* brings one or several in, *Save as a pack…* writes yours. **Five ready-made packs** with the *Large* models and Poly Haven's materials are on the release page.
-- **What comes in is right**: plants and trees with their leaves cut out and light coming through them; trees of millions of triangles made light; glass that is glass; five ferns in one file as five ferns; things at their real size.
+- **Packs**: a library in one `.zip`. *Add a pack…* brings one or several in, *Save as a pack…* writes yours. **Five ready-made packs** with the *Large* size's models and materials are on the release page.
+- **What comes in is right**: plants and trees with their leaves cut out and light coming through them; trees of millions of triangles made light; glass that is glass; five ferns in one file as five ferns; things at their real size, and a course of bricks 8 cm high.
 - **The search knows what a thing is called**: "couch" finds the sofas. Plants that belong together are painted together.
 - Materials and models are made ready beside the program, which no longer stands still meanwhile. The library can live on another disk.
 - **The *Reading room* demo**: a furnished room with a garden, by day and in the evening, made of nothing but this library.
@@ -49,6 +49,8 @@ A new interface, made for people opening such a program for the first time; ever
 
 ### Fixes
 - **Settings that were forgotten**: the chosen renderer, quality, device and the engine's place were not kept from one start to the next.
+- **ambientCG, met for the first time for real**: every material came out 2 m wide, whatever its size in life, and pictures twice as wide as high (half the bricks and planks) came out squashed; its skies and models could not be fetched at all.
+- An `.obj` file's normal and roughness maps were left out.
 - A library's materials went into a project as references to the library, not as copies: such a project was not complete on another computer.
 - The program could stand still for good while materials were being made, and would not close while the library was being worked on.
 - A mood or a page changed by *Undo* went on showing the old values.

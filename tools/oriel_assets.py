@@ -34,6 +34,7 @@ import email.utils
 import hashlib
 import json
 import os
+import re
 import shutil
 import sys
 import time
@@ -301,10 +302,21 @@ def ph_plan(group, size):
              "dimensions": listing[i].get("dimensions", []), "page": "https://polyhaven.com/a/" + i} for i in out]
 
 
+def acg_width(id_, dims):
+    """How wide a picture is in life, in metres: as ambientCG says (in centimetres; it does for about half),
+    else as the list beside this script has it for this one or for its kind."""
+    known = find_pack().get("widths", {})
+    if id_ in known.get("these", {}):
+        return float(known["these"][id_])
+    if isinstance(dims, dict) and float(dims.get("width") or 0) > 0:
+        return float(dims["width"]) / 100.0
+    kind = re.match("[A-Za-z]*", id_).group(0)
+    return float(known.get("kinds", {}).get(kind, 2.0))
+
+
 def acg_item(a):
-    d = a.get("dimensions") if isinstance(a.get("dimensions"), dict) else {}
     return {"source": "ambientcg", "id": a["id"], "kind": "materials", "name": a.get("title") or a["id"], "author": "ambientCG",
-            "tile": float(d.get("x") or 0) / 100.0 or 2.0, "page": "https://ambientcg.com/view?id=" + a["id"]}
+            "tile": acg_width(a["id"], a.get("dimensions")), "page": "https://ambientcg.com/view?id=" + a["id"]}
 
 
 def acg_plan(group, size):
@@ -316,18 +328,19 @@ def acg_plan(group, size):
             found = {a["id"]: a for a in (data.get("assets") or []) if a.get("id")} if isinstance(data, dict) else {}
             out += [acg_item(found[i]) for i in picked[at:at + 50] if i in found]
         return out
-    ids = list(group.get("prefer", []))[:count]
+    ids, known = list(group.get("prefer", []))[:count], {}
     if len(ids) < count:
         try:
-            data = get_json("%s?type=material&limit=%d&sort=popular&include=title" % (ACG_API, count * 2), tries=2)
+            data = get_json("%s?type=material&limit=%d&sort=popular&include=title,dimensions" % (ACG_API, count * 2), tries=2)
             for a in (data.get("assets") or data.get("foundAssets") or []) if isinstance(data, dict) else []:
                 if len(ids) >= count:
                     break
                 if a.get("id") and a["id"] not in ids:
                     ids.append(a["id"])
+                    known[a["id"]] = a
         except Exception as e:  # the favourites are enough
             say("  ambientCG's list could not be read (%s); its favourites only" % e)
-    return [acg_item({"id": i}) for i in ids]
+    return [acg_item(known.get(i, {"id": i})) for i in ids]
 
 
 def outlines(files, res, pictures):
@@ -438,13 +451,13 @@ def everything(kinds):
         try:
             seen, at = set(), 0
             while True:
-                data = get_json("%s?type=material&limit=100&sort=popular&include=title&offset=%d" % (ACG_API, at), tries=3)
-                ids = [a["id"] for a in (data.get("assets") or data.get("foundAssets") or []) if a.get("id")] if isinstance(data, dict) else []
-                fresh = [i for i in ids if i not in seen]
+                data = get_json("%s?type=material&limit=100&sort=popular&include=title,dimensions&offset=%d" % (ACG_API, at), tries=3)
+                got = [a for a in (data.get("assets") or data.get("foundAssets") or []) if a.get("id")] if isinstance(data, dict) else []
+                fresh = [a for a in got if a["id"] not in seen]
                 if not fresh:
                     break
-                seen.update(fresh)
-                out += [(acg_item({"id": i}), "1k") for i in fresh]
+                seen.update(a["id"] for a in fresh)
+                out += [(acg_item(a), "1k") for a in fresh]
                 at += 100
         except Exception as e:
             say("Could not list ambientCG's materials: %s" % e)
