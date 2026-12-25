@@ -59,7 +59,7 @@ The three packages hold the same folder. The exact size and SHA-256 of each pack
 | `Oriel.pck` | 217 MB | 217 MB | Oriel itself: its scripts and shaders, interface, model library, materials, skies, and the viewer of web walkthroughs |
 | `engine/` | 1.3 GB | 0.9 GB | Eevee and Cycles: Blender 5.2.6 LTS as a Python module, with its own Python; readers for IFC, Collada, 3DS and PDF; every licence in `engine/LICENSES/` |
 | `tools/` | 243 MB | 244 MB | FFmpeg, Real-ESRGAN, LibreDWG, each with its licence; `oriel_assets.py` and `starter_pack.json`, which fetch the library without the program |
-| `demos/` | @DEMOS@ | @DEMOS@ | four demo projects; opening one copies it into your projects folder |
+| `demos/` | 220 MB | 220 MB | four demo projects; opening one copies it into your projects folder |
 | `docs/` | about 25 MB | about 25 MB | the manual (HTML and PDF) and the guides |
 | `licences/` | 0.3 MB | 0.3 MB | Oriel's licence, THIRD_PARTY_NOTICES, the change log, this page, the fonts' licences |
 

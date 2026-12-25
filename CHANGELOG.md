@@ -12,6 +12,7 @@ A new interface, made for people opening such a program for the first time; ever
 - **Search (Ctrl+K)**: every command, page, setting, mood, object and model by name, and it lights up where a setting is.
 - **Click a surface, then a material**, or drag the material onto it. **Click a mood** for the light: ten of them, each one step to undo. **Styles are shown on your own view.**
 - *Tab* leaves only the 3D view.
+- **A scene opens on its first saved view**: a room from inside, not a box in a field.
 
 ### For beginners
 - **First steps**: five things to do, on a card that ticks itself and shows where to click.
@@ -64,7 +65,7 @@ A new interface, made for people opening such a program for the first time; ever
 - Cards and hints no longer lie under the mouse while something is being placed or drawn.
 
 ### Tests
-- New suites: the interface (66 checks: contrast, every menu entry and key, every page's width, templates, moods, exhibits, the first steps, the search, settings that last) and the library (51 checks against a stand-in server with breaks, pauses and a source that is away; packs; what comes in). With the others, 783 checks and a tour of 58 without a display, now in a profile of their own; .blend and FBX are tested with the engine that comes with Oriel.
+- New suites: the interface (67 checks: contrast, every menu entry and key, every page's width, templates, moods, exhibits, the first steps, the search, settings that last) and the library (59 checks against a stand-in server with breaks, pauses and a source that is away; packs; what comes in). With the others, 792 checks and a tour of 58 without a display, now in a profile of their own; .blend and FBX are tested with the engine that comes with Oriel.
 - From the built program: six end-to-end launches (63 steps) and the seventeen lab checks (262 checks), all passed, on a computer without a graphics card.
 
 ## 1.0.0-rc6 (Oriel)
