@@ -199,20 +199,37 @@ func _remember(finished: bool) -> void:
 
 ## Brings a pack (a .zip) into the library, in the background.
 func add_pack(file: String) -> void:
-	if is_busy():
+	await add_packs([file])
+
+
+## Brings in several, one after the other.
+func add_packs(files: PackedStringArray) -> void:
+	if is_busy() or files.is_empty():
 		return
-	_begin("adding", "Opening %s…" % file.get_file())
-	var r: Dictionary = await GnPack.unpack(file, self, _step, func(): return _stop)
-	if r.error != "":
-		_end(r.error)
-		if not _stop:
-			App.notify.warning("The pack did not come in.", r.error)
+	var came := PackedStringArray()
+	var fresh := 0
+	var left_out := 0
+	var trouble := ""
+	for file in files:
+		_begin("adding", "Opening %s…" % file.get_file())
+		var r: Dictionary = await GnPack.unpack(file, self, _step, func(): return _stop)
+		for n in r.left_out:
+			print("Oriel library: left out of %s: %s" % [file.get_file(), n])
+		fresh += int(r.new)
+		left_out += r.left_out.size()
+		if r.error == "":
+			came.append(file.get_file().get_basename())
+			continue
+		trouble = r.error
+		if _stop:
+			break
+		App.notify.warning("The pack did not come in." if files.size() == 1 else "%s did not come in." % file.get_file(), r.error)
+	if _stop or came.is_empty():
+		_end(trouble)
 		_stop = false
 		return
-	for n in r.left_out:
-		print("Oriel library: left out of the pack: ", n)
 	state = ""
-	await _take_up(file.get_file().get_basename(), int(r.new), r.left_out.size())
+	await _take_up(" and ".join(came) if came.size() < 3 else "%d packs" % came.size(), fresh, left_out)
 
 
 # Makes library items of what waits in the library's folder.
@@ -228,7 +245,7 @@ func _take_up(pack: String, files := 0, left_out := 0) -> void:
 	if stopped:
 		return
 	if pack != "":
-		App.notify.success("%s is in your library." % pack if files > 0 else "Your library has all of %s already." % pack,
+		App.notify.success("In your library: %s." % pack if files > 0 else "Your library has all of this already: %s." % pack,
 			"In all you have %d models, %d materials and %d skies." % [now.models, now.materials, now.skies]
 			+ (" %d things in it were left out: they are not what a library is made of." % left_out if left_out > 0 else ""))
 	elif n > 0:

@@ -278,8 +278,8 @@ static func _furnish() -> Array:
 	var foot := _bounds(bowl).position.y + 0.035
 	for a in [[-0.05, 0.02, 0.0], [0.05, 0.03, 80.0], [0.0, -0.055, 200.0]]:
 		_stand("food_apple_01", "props", Vector3(bowl.position.x + a[0], foot, bowl.position.z + a[1]), a[2], 0.85)
-	_on(table, "ceramic_vase_02", "props", 0.33, -0.08, 0, 0.8)
-	_on(table, "binder_notebook", "props", 0.08, 0.14, 12, 0.7)
+	_on(table, "ceramic_vase_02", "props", 0.24, -0.1, 0, 0.8)
+	_on(table, "binder_notebook", "props", -0.02, 0.1, 12, 0.7)
 	_put("mid_century_lounge_chair", "furniture", Vector3(1.35, 0, 3.35), 116)
 	_put("modern_arm_chair_01", "furniture", Vector3(5.05, 0, 1.75), -74)
 	_put("potted_plant_01", "plants", Vector3(0.62, 0, 0.62), 40)

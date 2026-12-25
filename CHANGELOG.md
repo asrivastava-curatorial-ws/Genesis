@@ -20,7 +20,7 @@ A new interface, made for people opening such a program for the first time; ever
 
 ### Realistic assets, in one go
 - *Tools > Asset Library…* gets **a library chosen by hand**, looked at piece by piece: furniture, lamps, plants, trees, the small things that make a room look lived in, the materials buildings are made of, skies. *A taste* (170 MB), *Standard* (1.6 GB: 150 models, 64 materials, 16 skies), *Large* (5.7 GB: 266 models, 223 materials, 32 skies), or everything Poly Haven and ambientCG have. All CC0, fetched while you work, four things at a time; it pauses, and carries on after a break or a restart.
-- **Packs**: a library in one `.zip`. *Add a pack…* brings one in, *Save as a pack…* writes yours. **Five ready-made packs** with the *Large* models and Poly Haven's materials are on the release page.
+- **Packs**: a library in one `.zip`. *Add a pack…* brings one or several in, *Save as a pack…* writes yours. **Five ready-made packs** with the *Large* models and Poly Haven's materials are on the release page.
 - **What comes in is right**: plants and trees with their leaves cut out and light coming through them; trees of millions of triangles made light; glass that is glass; five ferns in one file as five ferns; things at their real size.
 - **The search knows what a thing is called**: "couch" finds the sofas. Plants that belong together are painted together.
 - Materials and models are made ready beside the program, which no longer stands still meanwhile. The library can live on another disk.
@@ -62,7 +62,7 @@ A new interface, made for people opening such a program for the first time; ever
 - Cards and hints no longer lie under the mouse while something is being placed or drawn.
 
 ### Tests
-- New suites: the interface (66 checks: contrast, every menu entry and key, every page's width, templates, moods, exhibits, the first steps, the search, settings that last) and the library (20 checks against a stand-in server with breaks, pauses and a source that is away). With the others, 743 checks and a tour of 58 without a display, now in a profile of their own; .blend and FBX are tested with the engine that comes with Oriel.
+- New suites: the interface (66 checks: contrast, every menu entry and key, every page's width, templates, moods, exhibits, the first steps, the search, settings that last) and the library (51 checks against a stand-in server with breaks, pauses and a source that is away; packs; what comes in). With the others, 783 checks and a tour of 58 without a display, now in a profile of their own; .blend and FBX are tested with the engine that comes with Oriel.
 - From the built program: six end-to-end launches (63 steps) and the seventeen lab checks (262 checks), all passed, on a computer without a graphics card.
 
 ## 1.0.0-rc6 (Oriel)

@@ -12,6 +12,9 @@ const GnPathField := preload("res://addons/genesis/ui/gn_path_field.gd")
 const GnIcons := preload("res://addons/genesis/ui/gn_icons.gd")
 const P := preload("res://addons/genesis/ui/gn_palette.gd")
 
+## Where the ready-made packs are.
+const RELEASES := "https://github.com/asrivastava-curatorial-ws/Genesis/releases"
+
 var _size := "standard"
 var _cards := {}
 var _go: Button
@@ -96,10 +99,16 @@ func _init() -> void:
 	without.text = "Without internet: a library in one file"
 	without.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	packs.add_child(without)
+	var ready_made := LinkButton.new()
+	ready_made.text = "Ready-made packs"
+	ready_made.tooltip_text = "On Oriel's release page: five packs with 266 models, 163 materials and 16 skies, all CC0 (1.5 GB). Download them on any computer, then “Add a pack”."
+	ready_made.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ready_made.pressed.connect(func(): OS.shell_open(RELEASES))
+	packs.add_child(ready_made)
 	_add_pack = Button.new()
 	_add_pack.text = "Add a pack…"
 	_add_pack.icon = GnIcons.get_icon("add", 16)
-	_add_pack.tooltip_text = "A .zip made with “Save as a pack”, or downloaded with Oriel"
+	_add_pack.tooltip_text = "One or more .zip files made with “Save as a pack”, or downloaded from Oriel's release page"
 	_add_pack.pressed.connect(_choose_pack.bind(false))
 	packs.add_child(_add_pack)
 	_save_pack = Button.new()
@@ -176,7 +185,7 @@ func _choose_pack(save: bool) -> void:
 	var d: Node = GnHost.make_file_dialog("Save the library as a pack" if save else "Add a pack to the library")
 	if "purpose" in d:
 		d.purpose = "pack"
-	d.file_mode = FileDialog.FILE_MODE_SAVE_FILE if save else FileDialog.FILE_MODE_OPEN_FILE
+	d.file_mode = FileDialog.FILE_MODE_SAVE_FILE if save else FileDialog.FILE_MODE_OPEN_FILES
 	d.add_filter("*.zip", "Packs of Oriel's")
 	if save:
 		d.current_file = "Oriel-library.zip"
@@ -185,6 +194,7 @@ func _choose_pack(save: bool) -> void:
 			App.library.save_pack(f if f.get_extension().to_lower() == "zip" else f + ".zip")
 		else:
 			App.library.add_pack(f))
+	d.files_selected.connect(func(f: PackedStringArray): App.library.add_packs(f))
 	d.visibility_changed.connect(func(): if not d.visible: d.queue_free())
 	GnHost.dialog_parent().add_child(d)
 	d.show_picker()

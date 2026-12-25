@@ -62,7 +62,7 @@ oriel --get-assets --only skies --size large
 
 ## Ready-made packs
 
-Five packs with the *Large* size's models and Poly Haven's materials, ready to use, are on [Oriel's release page](https://github.com/asrivastava-curatorial-ws/Genesis/releases) for computers that cannot reach the sources, or to have it all at once. Each works by itself: *Tools > Asset Library… > Add a pack…*. All CC0.
+Five packs with the *Large* size's models and Poly Haven's materials, ready to use, are on [Oriel's release page](https://github.com/asrivastava-curatorial-ws/Genesis/releases) for computers that cannot reach the sources, or to have it all at once. Each works by itself: *Tools > Asset Library… > Add a pack…* takes one, or all of them at once. All CC0.
 
 | Pack | What is in it | Size |
 |---|---|---|
@@ -82,7 +82,7 @@ for p in Oriel-Assets-*.zip; do unzip -nq "$p" -d ~/.local/share/Oriel/library; 
 
 ## Packs of your own: a library in one file
 
-For computers without internet, for colleagues, or to offer for download: *Tools > Asset Library… > Save as a pack…* writes your library as a single `.zip`, and *Add a pack…* brings one in, in the background, on Linux or Windows.
+For computers without internet, for colleagues, or to offer for download: *Tools > Asset Library… > Save as a pack…* writes your library as a single `.zip`, and *Add a pack…* brings one or several in, in the background, on Linux or Windows.
 
 - What the library has already is left as it is, and what came in a pack is not fetched again later.
 - Only what may be passed on goes into a pack: what is CC0, under a Creative Commons licence that allows it, or your own work. BlendKit's models stay out.

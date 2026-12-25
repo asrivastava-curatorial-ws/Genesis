@@ -164,6 +164,29 @@ func _packs(service: Node) -> void:
 	service.add_pack(zip)
 	await _until(func(): return not service.is_busy(), 60.0)
 	check(_mine().size() == 6 and FileAccess.get_modified_time(_mine()[0].path) == before, "added again, everything stays as it is")
+	# A library whose folder was moved says in its records where things were; a pack of it is whole all the same.
+	var third := ProjectSettings.globalize_path("user://library_tests_3")
+	_rm(third)
+	DirAccess.rename_absolute(second, third)
+	host.library_dir = third
+	var moved := zip.get_basename() + "_moved.zip"
+	var made: Dictionary = await GnPack.make(moved, ["models", "materials", "skies"], service)
+	reader.open(moved)
+	var list = JSON.parse_string(reader.read_file("online/packs/library_tests_pack_moved.json").get_string_from_utf8())
+	reader.close()
+	check(str(made.error) == "" and list is Dictionary and list.assets.size() == 24 and list.assets.values().all(func(e): return not str(e.get("result", "")).is_absolute_path()),
+		"a pack made of a library that was moved has its records too (%s)" % [list.assets.size() if list is Dictionary else made.error])
+	# Two at once, one of which is not there.
+	var fourth := ProjectSettings.globalize_path("user://library_tests_4")
+	_rm(fourth)
+	host.library_dir = fourth
+	service.add_packs(PackedStringArray([zip.get_basename() + "_not_there.zip", moved]))
+	await _until(func(): return not service.is_busy(), 60.0)
+	check(_mine().size() == 6 and GnOnline.user_materials().size() == 12 and not GnOnline.has_pending(), "of several packs, the whole ones come in (%d, %d)" % [_mine().size(), GnOnline.user_materials().size()])
+	_rm(fourth)
+	DirAccess.remove_absolute(moved)
+	DirAccess.rename_absolute(third, second)
+	host.library_dir = second
 	# Only what a library is made of comes out of a pack.
 	var spy := GDScript.new()
 	spy.source_code = "extends Node3D\nfunc _ready():\n\tprint(1)\n"
