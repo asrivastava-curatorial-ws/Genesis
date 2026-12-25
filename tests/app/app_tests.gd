@@ -149,10 +149,12 @@ func _logging() -> void:
 	await process_frame
 	check(seen.size() >= 1, "log: listeners are told about new lines")
 	push_error("Attempt to disconnect a nonexistent connection from a test popup")
+	push_error("Attempt to disconnect a nonexistent connection from a test popup")
+	push_error("Signal 'focus_entered' is already connected to given callable '' in that object.")
 	await process_frame
-	var note: Array = log.lines.filter(func(e): return "nonexistent connection from a test popup" in e.text)
-	check(not note.is_empty() and note.all(func(e): return e.level == LogService.Level.INFO),
-		"log: the engine's harmless popup bookkeeping message is a note, not an error the status bar counts")
+	var note: Array = log.lines.filter(func(e): return "nonexistent connection from a test popup" in e.text or "is already connected to given callable" in e.text)
+	check(note.size() == 2 and note.all(func(e): return e.level == LogService.Level.INFO),
+		"log: what the engine says about its menus is noted once each, and is not an error the status bar counts (%d)" % note.size())
 	log.shutdown()
 	var before := log.lines.size()
 	print("after shutdown")

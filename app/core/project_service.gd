@@ -197,6 +197,8 @@ func open(dir: String) -> String:
 		var changed := remap_paths(_scenes.root, old_place, dir)
 		if changed > 0:
 			_scenes.save()
+		changed += _remap_files(dir, main_file, old_place)
+		if changed > 0:
 			print("Oriel: the project moved from %s; %d stored paths now point to its new place." % [old_place, changed])
 	_write_manifest(dir, manifest)
 	missing = find_missing(_scenes.root)
@@ -328,6 +330,37 @@ static func remap_paths(root: Node, old_base: String, new_base: String) -> int:
 			if typeof(w) != typeof(v) or str(w) != str(v):
 				n.set_meta(k, w)
 	return count[0]
+
+
+# The same for what is not open: the project's other scenes, its backups and its
+# autosaved work, in their files. (Later nobody would know where it used to be.)
+static func _remap_files(dir: String, but: String, old_base: String) -> int:
+	var count := 0
+	var written := func(path: String) -> String: return '"' + path.replace("\\", "\\\\").replace('"', '\\"')
+	var was: String = written.call(old_base + "/")
+	var now: String = written.call(dir + "/")
+	for folder in ["scenes", "backups", ".genesis/autosave"]:
+		var at := dir.path_join(folder)
+		if not DirAccess.dir_exists_absolute(at):
+			continue
+		for f in DirAccess.get_files_at(at):
+			var file := at.path_join(f)
+			if f.get_extension() != "tscn" or file == but:
+				continue
+			var text := FileAccess.get_file_as_string(file)
+			var n := text.count(was)
+			if n == 0:
+				continue
+			# Beside it first, then in its place: whatever happens, one of the two is whole.
+			var out := FileAccess.open(file + ".tmp", FileAccess.WRITE)
+			if out == null:
+				continue
+			out.store_string(text.replace(was, now))
+			out.close()
+			DirAccess.remove_absolute(file)
+			if DirAccess.rename_absolute(file + ".tmp", file) == OK:
+				count += n
+	return count
 
 
 static func _remap_value(v: Variant, fix: Callable) -> Variant:

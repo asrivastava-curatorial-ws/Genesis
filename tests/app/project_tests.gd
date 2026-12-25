@@ -507,6 +507,7 @@ func _moving_and_relinking() -> void:
 	GnScene.add_node(marker, scenes.root, "Add marker")
 	scenes.save()
 	projects.close()
+	DirAccess.copy_absolute(dir + "/scenes/main.tscn", dir + "/scenes/night.tscn")
 	var moved := tmp + "/Moved Hall"
 	check(DirAccess.rename_absolute(dir, moved) == OK, "move: the project folder is moved")
 	check(projects.open(moved) == "", "move: it opens from its new place")
@@ -514,6 +515,11 @@ func _moving_and_relinking() -> void:
 	check(meta.photo == moved + "/data/plans/floor.png" and meta.list[0] == moved + "/data/plans/floor.png", "move: paths stored in the scene follow the project")
 	check(projects.missing.is_empty(), "move: nothing is missing")
 	check(str(ProjectService.manifest_of(moved).location) == moved, "move: the manifest knows its new place")
+	var night := FileAccess.get_file_as_string(moved + "/scenes/night.tscn")
+	check(not night.contains(dir + "/") and night.count(moved + "/data/plans/floor.png") == 2, "move: the project's other scenes follow it too")
+	check(scenes.open(moved + "/scenes/night.tscn") == "" and ProjectService.find_missing(scenes.root).is_empty(), "move: and open with nothing missing")
+	DirAccess.remove_absolute(moved + "/scenes/night.tscn")
+	check(scenes.open(moved + "/scenes/main.tscn") == "", "move: back to the first scene")
 	# A file goes missing; relinking finds it by name elsewhere.
 	DirAccess.make_dir_recursive_absolute(tmp + "/elsewhere/deep")
 	DirAccess.rename_absolute(moved + "/data/plans/floor.png", tmp + "/elsewhere/deep/floor.png")

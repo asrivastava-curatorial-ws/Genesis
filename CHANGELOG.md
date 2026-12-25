@@ -44,8 +44,9 @@ A new interface, made for people opening such a program for the first time; ever
 - Haze and bounced light were left out when several light settings were set at once.
 - The first click on a surface did not pick it on the Materials page.
 - On Windows the engine's own log would have stopped every render (found by reading Python's and Godot's sources, not by running it), and the live photoreal view could miss a change.
+- A project moved to another folder or computer kept the old paths in all scenes but the first: plans and photographs in the others were not found.
 - Models, drawings, films and projects may have names in Devanagari, Kannada or any other script, on Windows too; a film could not be made in a project with a % in its name.
-- Closing with a project open, and stopping an engine, left error messages in the log.
+- Closing with a project open, and stopping an engine, left error messages in the log. Opening a menu for the second time counted as a problem in the bar along the bottom: a slip in Godot 4.7.2's released programs, now noted once in the log.
 - The Interiors demo no longer names a file of the computer it was made on, and *Building* no longer says that it watches the library's trees.
 - Cards and hints no longer lie under the mouse while something is being placed or drawn.
 

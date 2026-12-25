@@ -21,6 +21,7 @@ var _file: FileAccess
 var _hook: Logger
 var _mutex := Mutex.new()
 var _busy := false
+var _noted := {}
 
 
 ## Opens a new log file in `dir`, forgets all but the last few older ones, and
@@ -75,6 +76,15 @@ func _record(level: int, text: String, where := "") -> void:
 	_busy = false
 
 
+func _note_once(kind: String, text: String, where: String) -> void:
+	_mutex.lock()
+	var said := _noted.has(kind)
+	_noted[kind] = true
+	_mutex.unlock()
+	if not said:
+		_record(Level.INFO, text, where)
+
+
 ## The last `count` lines as plain text, for copying into a bug report.
 func tail(count := 200) -> String:
 	var out := PackedStringArray()
@@ -87,7 +97,7 @@ func tail(count := 200) -> String:
 
 class Hook extends Logger:
 	## Engine messages that are not the user's concern (see _log_error).
-	const HARMLESS := ["Attempt to disconnect a nonexistent connection"]
+	const HARMLESS := ["Attempt to disconnect a nonexistent connection", "is already connected to given callable '' in that object"]
 
 	var _log: WeakRef
 
@@ -104,11 +114,13 @@ class Hook extends Logger:
 		if owner:
 			var text := rationale if rationale != "" else code
 			var where := "%s:%d in %s" % [file.get_file(), line, function]
-			# The engine's own bookkeeping of menus and popups sometimes reports
-			# letting go of a link it no longer has. Nothing is wrong for the
-			# user, so it is kept in the log as a note, not counted as an error.
-			if HARMLESS.any(func(h): return text.contains(h)):
-				owner._record(0, "Engine note: " + text, where)
-				return
+			# A program exported with Godot 4.7.2 does not find the link between a
+			# menu and its window again, and says so whenever a menu closes, or
+			# opens a second time. Nothing is wrong for the user: it is noted
+			# once in the log, and not counted as an error.
+			for h in HARMLESS:
+				if text.contains(h):
+					owner._note_once(h, "Engine note, said once: " + text, where)
+					return
 			# error_type 1 is a warning; errors, script errors and shader errors all count as errors.
 			owner._record(1 if error_type == 1 else 2, text, where)
