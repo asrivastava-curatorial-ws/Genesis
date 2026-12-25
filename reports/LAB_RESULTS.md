@@ -10,7 +10,7 @@ bash tests/dev/lab_all.sh                                                       
 
 Run on the build machine (two processor cores, software rendering, no graphics card: the real-time renderer on Mesa's lavapipe, Eevee on Mesa's llvmpipe, Cycles on the processor) with the built-in engines (Blender 5.2.6 LTS), from the built program itself, laid out as in its packages, on an empty profile.
 
-All seventeen were run from the rc7 program on an empty profile: the first ten on the build of 05:04, the others on that of 05:25, which differs in that it opens without starting the engine.
+All seventeen were run from the rc7 program on an empty profile: the first ten on the build of 05:04, the others on that of 05:25, which differs in that it opens without starting the engine. Later that day pictures were given a way of their own to the engines (`gn_pictures.gd`), and the three checks that hang on it were run once more, on the final build: *Relief and light inside*, *Layered materials* and *Photoreal in the view* passed again.
 
 | Check | Renderers | From the built program |
 |---|---|---|
