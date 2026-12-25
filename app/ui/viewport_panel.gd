@@ -27,6 +27,7 @@ const GnBig := preload("res://addons/genesis/core/gn_big.gd")
 const GnSceneExport := preload("res://addons/genesis/core/gn_scene_export.gd")
 const TransformGizmo := preload("res://app/runtime/transform_gizmo.gd")
 const GnMaterials := preload("res://addons/genesis/core/gn_materials.gd")
+const GnCameras := preload("res://addons/genesis/core/gn_cameras.gd")
 const P := preload("res://addons/genesis/ui/gn_palette.gd")
 
 signal view_changed
@@ -199,7 +200,7 @@ func attach(root: Node) -> void:
 	_attached = root
 	viewport.add_child(root)
 	_hint.visible = false
-	frame_all()
+	_first_look()
 
 
 func detach() -> void:
@@ -348,6 +349,20 @@ func _frame_box(box: AABB) -> void:
 	var radius := maxf(box.size.length() * 0.5, 0.5)
 	distance = radius / sin(deg_to_rad(camera.fov) * 0.5) * 1.1
 	_apply_camera()
+
+
+# A scene opens on its first saved view, the way it was meant to be seen (a
+# room from inside, not a box in a field); one without views is shown whole.
+func _first_look() -> void:
+	frame_all()
+	var cams := GnCameras.cameras()
+	if cams.is_empty():
+		return
+	# (What the view turns round: a few steps ahead in a room, else the middle of the scene.)
+	var box := scene_bounds(_attached)
+	var at := cams[0].global_position
+	distance = 3.5 if box.has_point(at) else at.distance_to(box.get_center())
+	look_through(cams[0])
 
 
 func frame_all() -> void:

@@ -111,6 +111,12 @@ static func _templates(main: Node, parent: String) -> void:
 		App.scenes.save()
 		main.close_project()
 		await _frames(main, 2)
+	await main.open_project_at(parent.path_join("From Room"))
+	await _frames(main, 3)
+	var view: Camera3D = main.screen.viewport_panel.camera
+	check(view.global_position.distance_to(GnCameras.cameras()[0].global_position) < 0.01, "a project with saved views opens on the first of them, not outside the room (%s)" % view.global_position)
+	main.close_project()
+	await _frames(main, 2)
 
 
 static func _menus(ws: Control) -> void:
