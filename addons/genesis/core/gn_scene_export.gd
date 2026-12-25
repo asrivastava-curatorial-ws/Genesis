@@ -589,6 +589,9 @@ static func _material_spec(ctx: Ctx, m: BaseMaterial3D) -> Dictionary:
 		s["specular"] = m.metallic_specular
 	if m.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
 		s["unshaded"] = true
+	# Light that comes through from behind (a leaf, a curtain).
+	if m.backlight_enabled and m.backlight.get_luminance() > 0.01:
+		s["through"] = [m.backlight.r, m.backlight.g, m.backlight.b]
 	# Light that goes into the surface (wax, marble, skin).
 	if m.subsurf_scatter_enabled and m.subsurf_scatter_strength > 0.0:
 		s["subsurface"] = {"weight": m.subsurf_scatter_strength, "skin": m.subsurf_scatter_skin_mode,

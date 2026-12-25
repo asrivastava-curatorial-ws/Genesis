@@ -45,9 +45,34 @@ UA = "Oriel/1.0 asset script (open-source visualisation; +https://github.com/asr
 PH_API = os.environ.get("ORIEL_POLYHAVEN_API", "https://api.polyhaven.com")
 ACG_API = os.environ.get("ORIEL_AMBIENTCG_API", "https://ambientcg.com/api/v3/assets")
 ACG_GET = "https://ambientcg.com/get?file=%s_%s-%s.zip"
-PH_CATEGORY = {"furniture": "furniture", "seating": "furniture", "table": "furniture", "plants": "plants",
-               "nature": "plants", "trees": "trees", "vehicle": "vehicles", "lighting": "lighting",
-               "decorative": "props", "props": "props"}
+ORDER = ("small", "standard", "large")
+# Where a model belongs in the library (as in addons/genesis/core/gn_online.gd).
+PH_TREE = (("Nature/Trees", "trees"), ("Nature/", "plants"), ("Furniture", "furniture"), ("Lighting", "lighting"),
+           ("Vehicles & Transport/Road", "vehicles"), ("Vehicles & Transport/Watercraft/Sailing", "boats"), ("Architecture", "architecture"))
+PH_WORDS = (("trees", "trees"), ("lighting", "lighting"), ("furniture", "furniture"), ("seating", "furniture"), ("table", "furniture"),
+            ("shelves", "furniture"), ("bed", "furniture"), ("vehicle", "vehicles"), ("ships", "boats"), ("buildings", "architecture"),
+            ("building", "architecture"), ("architecture", "architecture"), ("plants", "plants"), ("flowers", "plants"), ("nature", "plants"))
+
+
+def category(words, place):
+    for start, cat in PH_TREE:
+        if place.startswith(start):
+            return cat
+    return "props" if place else next((cat for w, cat in PH_WORDS if w in words), "props")
+
+
+def chosen(group, size):
+    """The chosen ones of a group up to a size: each size has what the smaller ones have, and more."""
+    out = []
+    for s in ORDER:
+        out += group.get(s, []) if isinstance(group.get(s), list) else []
+        if s == size:
+            break
+    return out
+
+
+def count_of(group, size):
+    return max(int(group.get("count", {}).get(size, 0)), len(chosen(group, size)))
 
 
 def user_library():
@@ -75,7 +100,10 @@ class Stopped(Exception):
 
 
 def say(text, end="\n"):
-    sys.stdout.write("\r\033[K" + text + end if sys.stdout.isatty() else text + "\n")
+    if sys.stdout.isatty():
+        sys.stdout.write("\r\033[K" + text + end)
+    elif end == "\n":      # (how far a file is goes to a screen only, not into a log)
+        sys.stdout.write(text + "\n")
     sys.stdout.flush()
 
 
@@ -213,6 +241,19 @@ class Manifest:
         os.replace(tmp, self.path)
 
 
+def here(entry, lib):
+    """What waits for Oriel is recorded by its place in the library, so the folder may be moved meanwhile."""
+    def rel(p):
+        return os.path.relpath(p, lib).replace(os.sep, "/") if isinstance(p, str) and os.path.isabs(p) else p
+    p = entry.get("pending")
+    if isinstance(p, dict):
+        entry["files"] = [rel(f) for f in entry.get("files", [])]
+        if "model" in p:
+            p["model"] = rel(p["model"])
+        if "maps" in p:
+            p["maps"] = {k: rel(v) for k, v in p["maps"].items()}
+
+
 def licence(path, item):
     with open(path, "w", encoding="utf-8") as f:
         json.dump({"license": "CC0-1.0", "author": item.get("author", ""), "source": item["page"],
@@ -230,29 +271,51 @@ def pick(tree, res, formats):
     return None
 
 
+def fitting(item, res):
+    """How fine a model's pictures need to be: on a thing longer than 60 cm 2k, on a smaller one 1k is as fine."""
+    if res != "fit":
+        return res
+    if item.get("place", "").startswith("Nature/Plants"):
+        return "1k"
+    return "2k" if max([float(d) for d in item.get("dimensions") or []] or [0]) > 600 else "1k"
+
+
 def ph_plan(group, size):
     t = {"skies": "hdris", "materials": "textures", "models": "models"}[group["kind"]]
     listing = get_json("%s/assets?t=%s" % (PH_API, t), tries=3)
-    count = int(group.get("count", {}).get(size, 0))
-    out, seen = [], set()
-    for id_ in group.get("prefer", []):
-        if id_ in listing and len(out) < count:
+    picked, count = chosen(group, size), count_of(group, size)
+    out = []
+    for id_ in picked + group.get("prefer", []):
+        if id_ in listing and len(out) < count and id_ not in out:
             out.append(id_)
-            seen.add(id_)
-    cats = set(group.get("categories", []))
-    for id_, a in sorted(listing.items(), key=lambda kv: -int(kv[1].get("download_count", 0))):
-        if len(out) >= count:
-            break
-        if id_ in seen or (cats and not cats & set(a.get("categories", []))):
-            continue
-        out.append(id_)
+    if not picked:     # topped up with the most fetched of the useful kinds
+        cats = set(group.get("categories", []))
+        for id_, a in sorted(listing.items(), key=lambda kv: -int(kv[1].get("download_count", 0))):
+            if len(out) >= count:
+                break
+            if id_ not in out and (not cats or cats & set(a.get("categories", []))):
+                out.append(id_)
     return [{"source": "polyhaven", "id": i, "kind": group["kind"], "name": listing[i].get("name", i),
              "author": ", ".join(listing[i].get("authors", {}).keys()), "categories": listing[i].get("categories", []),
+             "place": listing[i].get("category", ""), "tags": listing[i].get("tags", []),
              "dimensions": listing[i].get("dimensions", []), "page": "https://polyhaven.com/a/" + i} for i in out]
 
 
+def acg_item(a):
+    d = a.get("dimensions") if isinstance(a.get("dimensions"), dict) else {}
+    return {"source": "ambientcg", "id": a["id"], "kind": "materials", "name": a.get("title") or a["id"], "author": "ambientCG",
+            "tile": float(d.get("x") or 0) / 100.0 or 2.0, "page": "https://ambientcg.com/view?id=" + a["id"]}
+
+
 def acg_plan(group, size):
-    count = int(group.get("count", {}).get(size, 0))
+    picked, count = chosen(group, size), count_of(group, size)
+    if picked:
+        out = []
+        for at in range(0, len(picked), 50):
+            data = get_json("%s?id=%s&limit=100&include=title,dimensions" % (ACG_API, ",".join(picked[at:at + 50])), tries=2)
+            found = {a["id"]: a for a in (data.get("assets") or []) if a.get("id")} if isinstance(data, dict) else {}
+            out += [acg_item(found[i]) for i in picked[at:at + 50] if i in found]
+        return out
     ids = list(group.get("prefer", []))[:count]
     if len(ids) < count:
         try:
@@ -264,8 +327,24 @@ def acg_plan(group, size):
                     ids.append(a["id"])
         except Exception as e:  # the favourites are enough
             say("  ambientCG's list could not be read (%s); its favourites only" % e)
-    return [{"source": "ambientcg", "id": i, "kind": "materials", "name": i, "author": "ambientCG",
-             "page": "https://ambientcg.com/view?id=" + i} for i in ids]
+    return [acg_item({"id": i}) for i in ids]
+
+
+def outlines(files, res, pictures):
+    """The outlines of a model's cut-out pictures (leaves, grilles), which come as pictures of their own:
+    its glTF has JPEGs, which cannot hold one. {the colour picture: the file with its outline}"""
+    out = {}
+    for rel in pictures:
+        name = rel.rsplit("/", 1)[-1].rsplit(".", 1)[0].lower()
+        i = name.rfind("_diff_")
+        for word in ("alpha", "opacity") if i >= 0 else ():
+            for k in files:
+                if rel in out or not k.lower().endswith(word):
+                    continue
+                f = pick(files[k], res, ["jpg", "png"])
+                if f and f["url"].rsplit("/", 1)[-1].lower().startswith("%s_%s_" % (name[:i], word)):
+                    out[rel] = f
+    return out
 
 
 def get_ph(item, res, lib):
@@ -307,8 +386,15 @@ def get_ph(item, res, lib):
         dest = os.path.join(src, *rel.split("/"))
         fetch(part["url"], dest, part.get("md5", ""), part.get("size", 0), "%s (%s)" % (item["name"], rel))
         got.append(dest)
-    cat = next((PH_CATEGORY[c] for c in item.get("categories", []) if c in PH_CATEGORY), "props")
-    return {"model": main, "category": cat, "files": got}, "downloaded"
+    lines = {}
+    for rel, part in outlines(files, res, f.get("include") or {}).items():
+        dest = os.path.join(os.path.dirname(os.path.join(src, *rel.split("/"))), part["url"].rsplit("/", 1)[-1].split("?")[0])
+        fetch(part["url"], dest, part.get("md5", ""), part.get("size", 0), "%s (outline)" % item["name"])
+        got.append(dest)
+        lines[rel] = os.path.relpath(dest, src).replace(os.sep, "/")
+    return {"model": main, "outlines": lines, "category": category(item.get("categories", []), item.get("place", "")), "files": got,
+            "place": item.get("place", ""), "tags": item.get("tags", []),
+            "dimensions": item.get("dimensions", [])}, "downloaded"
 
 
 def get_acg(item, res, lib):
@@ -333,7 +419,8 @@ def get_acg(item, res, lib):
         raise RuntimeError("the download was not a zip file; it was removed so the next run fetches it again")
     if "albedo" not in maps:
         raise RuntimeError("no colour map in the download")
-    return {"maps": maps, "tile": 2.0, "files": list(maps.values())}, "downloaded"
+    os.remove(z)       # its pictures are out of it
+    return {"maps": maps, "tile": item.get("tile", 2.0), "files": list(maps.values())}, "downloaded"
 
 
 def everything(kinds):
@@ -343,7 +430,7 @@ def everything(kinds):
         if kinds and kind not in kinds:
             continue
         try:
-            out += [(i, res) for i in ph_plan({"kind": kind, "count": {"all": 1000000}}, "all")]
+            out += [(i, res) for i in ph_plan({"kind": kind, "count": {"large": 1000000}}, "large")]
         except Exception as e:
             say("Could not list Poly Haven's %s: %s" % (kind, e))
         if kind != "materials":
@@ -357,8 +444,7 @@ def everything(kinds):
                 if not fresh:
                     break
                 seen.update(fresh)
-                out += [({"source": "ambientcg", "id": i, "kind": "materials", "name": i, "author": "ambientCG",
-                          "page": "https://ambientcg.com/view?id=" + i}, "1k") for i in fresh]
+                out += [(acg_item({"id": i}), "1k") for i in fresh]
                 at += 100
         except Exception as e:
             say("Could not list ambientCG's materials: %s" % e)
@@ -381,7 +467,7 @@ def main():
     for g in pack.get("groups", []):
         if g.get("requires") == "login" or (only and g["kind"] not in only):
             continue
-        if int(g.get("count", {}).get(size, 0)) <= 0:
+        if count_of(g, size) <= 0:
             continue
         res = g.get("resolution", {}).get(size, "2k")
         try:
@@ -389,7 +475,7 @@ def main():
         except Exception as e:
             say("Could not plan %s %s: %s" % (g["source"], g["kind"], e))
             continue
-        plan += [(it, res) for it in items]
+        plan += [(it, fitting(it, res)) for it in items]
     if a.size == "everything":
         have = set((i["source"], i["id"]) for i, _ in plan)
         plan += [(i, res) for i, res in everything(only) if (i["source"], i["id"]) not in have]
@@ -415,6 +501,7 @@ def main():
                 entry.update({"state": state, "license": "CC0-1.0", "url": it["page"], "added": time.strftime("%Y-%m-%dT%H:%M:%S"),
                               "files": result.pop("files", [])})
                 entry["result" if state == "complete" else "pending"] = result.get("result", result)
+                here(entry, lib)
                 man.put(entry)
             except Stopped:
                 raise

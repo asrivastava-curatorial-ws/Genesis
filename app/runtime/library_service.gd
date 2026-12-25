@@ -9,20 +9,36 @@ extends Node
 const App := preload("res://app/core/app.gd")
 const GnOnline := preload("res://addons/genesis/core/gn_online.gd")
 const GnMaterials := preload("res://addons/genesis/core/gn_materials.gd")
+const GnPack := preload("res://addons/genesis/core/gn_pack.gd")
+const GnAssets := preload("res://addons/genesis/core/gn_assets.gd")
 
 ## How many things are fetched at once.
 const AT_ONCE := 4
-const SIZES := {
-	"small": ["A taste", "About 150 MB", "6 skies, 12 materials and 6 models"],
-	"standard": ["Standard", "About 700 MB", "16 skies, 41 materials and 20 models"],
-	"large": ["Large", "About 2.5 GB", "32 skies, 88 materials and 50 models, finer"],
-	"everything": ["Everything", "20 GB or more", "All of Poly Haven and ambientCG: thousands"],
-}
+const SIZES := ["small", "standard", "large", "everything"]
+const NAMES := {"small": "A taste", "standard": "Standard", "large": "Large", "everything": "Everything"}
+
+
+## A size in words: [its name, how much there is to fetch, what is in it].
+static func described(which: String) -> Array:
+	var d: Dictionary = GnOnline.pack_size(which)
+	if which == "everything":
+		return [NAMES[which], "%s or more" % big(d.fetch_mb), "All of Poly Haven and ambientCG: thousands"]
+	return [NAMES[which], "About %s" % big(d.fetch_mb), "%d skies, %d materials and %d models%s" % [d.skies, d.materials, d.models,
+		", finer" if which == "large" else ""]]
+
+
+## Megabytes in words.
+static func big(mb: float) -> String:
+	if mb >= 9950.0:
+		return "%d GB" % roundi(mb / 1000.0)
+	return "%.1f GB" % (mb / 1000.0) if mb >= 950.0 else "%d MB" % int(maxf(snappedf(mb, 10.0), 10.0))
+
 
 ## Something has moved on; read `state`, `done`, `total`, `line`.
 signal changed
 
-## "" (nothing going on), "planning", "running", "stopping".
+## "" (nothing going on), "planning", "running", "stopping"; "adding" while a
+## pack comes in, "saving" while one is made.
 var state := ""
 var size := ""
 var done := 0
@@ -42,6 +58,20 @@ var _done_at_start := 0
 
 func _init() -> void:
 	name = "Library"
+
+
+## Takes up what was fetched by the script, or unpacked into the library's
+## folder by hand, while the program was closed.
+func look_after() -> void:
+	await get_tree().create_timer(3.0).timeout
+	if not is_busy() and GnOnline.has_pending():
+		await _take_up("")
+
+
+## Puts the work by, so that the program can close.
+func put_by() -> void:
+	_stop = true
+	await GnOnline.put_by(get_tree())
 
 
 func is_busy() -> bool:
@@ -97,7 +127,7 @@ func start(which: String) -> void:
 
 ## Stops after what is being fetched now has been put by; start() carries on.
 func pause() -> void:
-	if state in ["running", "planning"]:
+	if state in ["running", "planning", "adding", "saving"]:
 		_stop = true
 		state = "stopping"
 		line = "Stopping…"
@@ -121,8 +151,7 @@ func _work() -> void:
 			return
 		if str(r.error) == "":
 			done += 1
-			for f in GnOnline.manifest().assets.get(GnOnline.key(str(it.source), str(it.id)), {}).get("files", []):
-				megabytes += FileAccess.get_size(str(f)) / 1048576.0
+			megabytes += int(r.get("bytes", 0)) / 1048576.0
 			if done % 5 == 0:
 				_remember(false)
 		elif not _stop:
@@ -166,11 +195,104 @@ func _remember(finished: bool) -> void:
 	App.settings.save()
 
 
+# ------------------------------------------------------------------ packs (gn_pack.gd)
+
+## Brings a pack (a .zip) into the library, in the background.
+func add_pack(file: String) -> void:
+	if is_busy():
+		return
+	_begin("adding", "Opening %s…" % file.get_file())
+	var r: Dictionary = await GnPack.unpack(file, self, _step, func(): return _stop)
+	if r.error != "":
+		_end(r.error)
+		if not _stop:
+			App.notify.warning("The pack did not come in.", r.error)
+		_stop = false
+		return
+	for n in r.left_out:
+		print("Oriel library: left out of the pack: ", n)
+	state = ""
+	await _take_up(file.get_file().get_basename(), int(r.new), r.left_out.size())
+
+
+# Makes library items of what waits in the library's folder.
+func _take_up(pack: String, files := 0, left_out := 0) -> void:
+	_begin("adding", "Getting things ready…")
+	var n: int = await GnOnline.import_pending(self, _step, func(): return _stop)
+	var now := _counts()
+	var stopped := _stop
+	_end("Stopped. The rest is done when Oriel opens next." if stopped else "")
+	_stop = false
+	if App.main:
+		App.main.library_changed()
+	if stopped:
+		return
+	if pack != "":
+		App.notify.success("%s is in your library." % pack if files > 0 else "Your library has all of %s already." % pack,
+			"In all you have %d models, %d materials and %d skies." % [now.models, now.materials, now.skies]
+			+ (" %d things in it were left out: they are not what a library is made of." % left_out if left_out > 0 else ""))
+	elif n > 0:
+		App.notify.success("%d new things are in your library." % n, "You have %d models, %d materials and %d skies." % [now.models, now.materials, now.skies])
+
+
+static func _counts() -> Dictionary:
+	var skies := GnOnline.library().path_join("skies")
+	return {"models": GnAssets.scan().assets.filter(func(a): return a.user).size(), "materials": GnOnline.user_materials().size(),
+		"skies": Array(DirAccess.get_files_at(skies)).filter(func(f): return str(f).get_extension() in ["hdr", "exr"]).size() if DirAccess.dir_exists_absolute(skies) else 0}
+
+
+## Writes the library as a pack (a .zip) for other computers.
+func save_pack(file: String) -> void:
+	if is_busy():
+		return
+	_begin("saving", "Looking through the library…")
+	var r: Dictionary = await GnPack.make(file, GnPack.KINDS, self, _step, func(): return _stop)
+	var stopped := _stop
+	_end("Stopped; no pack was made." if stopped else "")
+	_stop = false
+	if stopped:
+		return
+	if r.error != "":
+		App.notify.warning("The pack was not made.", r.error)
+		return
+	App.notify.success("The pack is ready: %s." % file.get_file(), "%d models, %d materials and %d skies, %s.%s" % [r.models, r.materials, r.skies,
+		big(r.bytes / 1000000.0), " %d were left out: their licence does not let you pass them on." % r.left_out.size() if not r.left_out.is_empty() else ""])
+
+
+func _begin(what: String, words_: String) -> void:
+	state = what
+	line = words_
+	done = 0
+	total = 0
+	megabytes = 0.0
+	_stop = false
+	_done_at_start = 0
+	_began = Time.get_ticks_msec()
+	changed.emit()
+
+
+func _step(i: int, all: int, name_: String) -> void:
+	done = i
+	total = all
+	line = name_
+	changed.emit()
+
+
+func _end(words_: String) -> void:
+	state = ""
+	line = words_
+	changed.emit()
+
+
 ## How far it is, in a few words; "" when nothing is going on.
 func words() -> String:
 	match state:
 		"planning":
 			return "Library: looking…"
+		"adding":
+			return "Library: adding %d of %d" % [done, total] if total > 0 else "Library: adding…"
+		"saving":
+			return "Library: saving %d of %d" % [done, total] if total > 0 else "Library: saving…"
 		"running", "stopping":
 			return "Library %d of %d" % [done, total]
 	return ""
@@ -179,6 +301,6 @@ func words() -> String:
 ## About how long it will take still, in seconds, or -1 when that cannot be said yet.
 func seconds_left() -> float:
 	var here := done - _done_at_start
-	if state != "running" or here < 3:
+	if not state in ["running", "adding", "saving"] or here < 3:
 		return -1.0
 	return (Time.get_ticks_msec() - _began) / 1000.0 / here * (total - done)

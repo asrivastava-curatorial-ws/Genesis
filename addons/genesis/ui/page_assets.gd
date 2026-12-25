@@ -275,7 +275,7 @@ func _fill() -> void:
 			pass
 		elif want != "all" and a.category != want:
 			continue
-		if q != "" and not (q in a.name.to_lower() or q in a.category or q in a.label().to_lower()):
+		if not a.answers(q):
 			continue
 		var i := _list.add_item(a.label())
 		_list.set_item_tooltip(i, "%s\n%s%s · %s\nDouble-click to place it, or drag it into the 3D view." % [a.label(),

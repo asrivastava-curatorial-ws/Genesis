@@ -7,6 +7,7 @@ const App := preload("res://app/core/app.gd")
 const LibraryService := preload("res://app/runtime/library_service.gd")
 const GnOnline := preload("res://addons/genesis/core/gn_online.gd")
 const GnBlender := preload("res://addons/genesis/core/gn_blender.gd")
+const GnHost := preload("res://addons/genesis/core/gn_host.gd")
 const GnPathField := preload("res://addons/genesis/ui/gn_path_field.gd")
 const GnIcons := preload("res://addons/genesis/ui/gn_icons.gd")
 const P := preload("res://addons/genesis/ui/gn_palette.gd")
@@ -19,6 +20,8 @@ var _line: Label
 var _place: GnPathField
 var _room: Label
 var _state: Label
+var _add_pack: Button
+var _save_pack: Button
 
 
 func _init() -> void:
@@ -29,7 +32,7 @@ func _init() -> void:
 	col.add_theme_constant_override("separation", 12)
 	add_child(col)
 	var about := Label.new()
-	about.text = "Photographed materials, skies and models, free for any use (CC0), from Poly Haven and ambientCG. They come into your own library, where every project can use them."
+	about.text = "Photographed materials, skies and models, chosen by hand and free for any use (CC0). They come into your own library, where every project can use them. Powered by Poly Haven and ambientCG."
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	about.custom_minimum_size.x = 700
 	col.add_child(about)
@@ -83,6 +86,28 @@ func _init() -> void:
 	_line.theme_type_variation = &"SmallLabel"
 	_line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	words.add_child(_line)
+	# From one computer to another.
+	var line := HSeparator.new()
+	col.add_child(line)
+	var packs := HBoxContainer.new()
+	packs.add_theme_constant_override("separation", 10)
+	col.add_child(packs)
+	var without := Label.new()
+	without.text = "Without internet: a library in one file"
+	without.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	packs.add_child(without)
+	_add_pack = Button.new()
+	_add_pack.text = "Add a pack…"
+	_add_pack.icon = GnIcons.get_icon("add", 16)
+	_add_pack.tooltip_text = "A .zip made with “Save as a pack”, or downloaded with Oriel"
+	_add_pack.pressed.connect(_choose_pack.bind(false))
+	packs.add_child(_add_pack)
+	_save_pack = Button.new()
+	_save_pack.text = "Save as a pack…"
+	_save_pack.icon = GnIcons.get_icon("save", 16)
+	_save_pack.tooltip_text = "Your library as a single .zip, for other computers. What may not be passed on (BlendKit's models) stays out."
+	_save_pack.pressed.connect(_choose_pack.bind(true))
+	packs.add_child(_save_pack)
 	var more := Label.new()
 	more.text = "One thing at a time instead, or BlendKit's furniture and trees: Objects > Get more."
 	more.theme_type_variation = &"HintLabel"
@@ -90,7 +115,7 @@ func _init() -> void:
 
 
 func _card(s: String, group: ButtonGroup) -> Button:
-	var spec: Array = LibraryService.SIZES[s]
+	var spec: Array = LibraryService.described(s)
 	var b := Button.new()
 	b.name = s.capitalize()
 	b.theme_type_variation = &"CardButton"
@@ -146,6 +171,25 @@ func _change_place(path: String) -> void:
 	_show()
 
 
+## Asks for the pack to bring in, or where to put the one to be made.
+func _choose_pack(save: bool) -> void:
+	var d: Node = GnHost.make_file_dialog("Save the library as a pack" if save else "Add a pack to the library")
+	if "purpose" in d:
+		d.purpose = "pack"
+	d.file_mode = FileDialog.FILE_MODE_SAVE_FILE if save else FileDialog.FILE_MODE_OPEN_FILE
+	d.add_filter("*.zip", "Packs of Oriel's")
+	if save:
+		d.current_file = "Oriel-library.zip"
+	d.file_selected.connect(func(f: String):
+		if save:
+			App.library.save_pack(f if f.get_extension().to_lower() == "zip" else f + ".zip")
+		else:
+			App.library.add_pack(f))
+	d.visibility_changed.connect(func(): if not d.visible: d.queue_free())
+	GnHost.dialog_parent().add_child(d)
+	d.show_picker()
+
+
 func _press() -> void:
 	if App.library.is_busy():
 		App.library.pause()
@@ -161,27 +205,30 @@ func _show() -> void:
 		(_cards[s] as Button).set_pressed_no_signal(s == _size)
 		(_cards[s] as Button).disabled = busy and s != lib.size
 	_place.editable = not busy
+	_add_pack.disabled = busy
+	_save_pack.disabled = busy
 	var folder: String = App.host.user_library_dir()
 	var there := folder
 	while there != "" and not DirAccess.dir_exists_absolute(there) and there.get_base_dir() != there:
 		there = there.get_base_dir()
 	var d := DirAccess.open(there)
 	var left := d.get_space_left() / 1048576.0 if d else 0.0
-	var need := float(GnOnline.PACK_MB.get(_size, 0))
-	var tight := left > 0.0 and left < need * 1.15
-	_room.text = "Free on that disk: %s%s" % [_big(left), ". That is not enough for this size." if tight else ""] if left > 0.0 else ""
+	var need := float(GnOnline.pack_size(_size).disk_mb)
+	var tight := left > 0.0 and left < need * 1.1
+	_room.text = "This size takes about %s on the disk; %s is free there%s." % [LibraryService.big(need), LibraryService.big(left),
+		", which is not enough" if tight else ""] if left > 0.0 else ""
 	_room.theme_type_variation = &"WarningLabel" if tight else &"SmallLabel"
 	_bar.visible = busy
 	if busy:
-		_bar.indeterminate = lib.state == "planning"
+		_bar.indeterminate = lib.total == 0
 		_bar.max_value = maxf(lib.total, 1.0)
 		_bar.value = lib.done
-	_go.icon = GnIcons.get_icon("pause" if busy else "download", 16)
+	_go.icon = GnIcons.get_icon("stop" if lib.state in ["adding", "saving"] else ("pause" if busy else "download"), 16)
 	_go.disabled = lib.state == "stopping" or (tight and not busy)
 	if busy:
-		_go.text = "Pause"
+		_go.text = "Stop" if lib.state in ["adding", "saving"] else "Pause"
 		var secs: float = lib.seconds_left()
-		_state.text = "%d of %d%s%s" % [lib.done, lib.total, "   ·   %s so far" % _big(lib.megabytes) if lib.megabytes > 1.0 else "",
+		_state.text = "%d of %d%s%s" % [lib.done, lib.total, "   ·   %s so far" % LibraryService.big(lib.megabytes) if lib.megabytes > 1.0 else "",
 			"   ·   about %s left" % GnBlender.duration_text(int(secs)) if secs > 0.0 else ""] if lib.total > 0 else lib.line
 		_line.text = lib.line if lib.total > 0 else ""
 		return
@@ -196,7 +243,3 @@ func _show() -> void:
 		_go.text = "Get it"
 		_state.text = "Go on working meanwhile; it can be paused at any time."
 	_line.text = lib.line
-
-
-static func _big(mb: float) -> String:
-	return "%.1f GB" % (mb / 1024.0) if mb >= 1000.0 else "%d MB" % int(mb)

@@ -116,8 +116,10 @@ static func sun(sky_name: String) -> Dictionary:
 		var parsed = JSON.parse_string(FileAccess.get_file_as_string(cache))
 		if parsed is Dictionary:
 			return _decode(parsed)
-	var info := _measure(file_of(sky_name))
-	var f := FileAccess.open(cache, FileAccess.WRITE)
+	var file := file_of(sky_name)
+	var info := _measure(file)
+	# (A sky that is not here yet is measured again when it is.)
+	var f := FileAccess.open(cache, FileAccess.WRITE) if ResourceLoader.exists(file) or FileAccess.file_exists(file) else null
 	if f:
 		f.store_string(JSON.stringify(info, "  "))
 		f.close()

@@ -32,11 +32,26 @@ const STARTER := "res://addons/genesis/data/starter_pack.json"
 const KINDS := ["models", "materials", "skies"]
 const SOURCES := {"blendkit": "BlendKit", "polyhaven": "Poly Haven", "ambientcg": "ambientCG"}
 
-# Poly Haven model categories -> the library's.
-const PH_CATEGORY := {"furniture": "furniture", "seating": "furniture", "table": "furniture", "plants": "plants",
-	"nature": "plants", "trees": "trees", "vehicle": "vehicles", "lighting": "lighting", "decorative": "props",
-	"props": "props", "industrial": "props", "electronics": "props", "food": "props", "tools": "props",
-	"building": "architecture", "architecture": "architecture", "outdoor": "props"}
+# Where a model of Poly Haven's belongs in the library: by its place in Poly
+# Haven's own tree when it has one ("Furniture/Seating/Sofas & Couches"),
+# else by the words it is filed under, the telling ones first.
+# (tools/oriel_assets.py has the same.)
+const PH_TREE := [["Nature/Trees", "trees"], ["Nature/", "plants"], ["Furniture", "furniture"], ["Lighting", "lighting"],
+	["Vehicles & Transport/Road", "vehicles"], ["Vehicles & Transport/Watercraft/Sailing", "boats"], ["Architecture", "architecture"]]
+const PH_WORDS := [["trees", "trees"], ["lighting", "lighting"], ["furniture", "furniture"], ["seating", "furniture"], ["table", "furniture"],
+	["shelves", "furniture"], ["bed", "furniture"], ["vehicle", "vehicles"], ["ships", "boats"], ["buildings", "architecture"],
+	["building", "architecture"], ["architecture", "architecture"], ["plants", "plants"], ["flowers", "plants"], ["nature", "plants"]]
+
+
+static func ph_category(words: Array, place := "") -> String:
+	for t in PH_TREE:
+		if place.begins_with(t[0]):
+			return t[1]
+	if place == "":
+		for t in PH_WORDS:
+			if t[0] in words:
+				return t[1]
+	return "props"
 
 
 static func library() -> String:
@@ -168,7 +183,7 @@ static func _ph_search(kind: String, text: String, host: Node, most := 120) -> D
 		var authors: Dictionary = a.get("authors", {}) if a.get("authors") is Dictionary else {}
 		items.append({"source": "polyhaven", "id": id, "name": str(a.get("name", id)), "kind": kind,
 			"author": ", ".join(authors.keys()), "license": "CC0-1.0", "free": true,
-			"thumb_url": _ph_thumb(id), "categories": a.get("categories", []),
+			"thumb_url": _ph_thumb(id), "categories": a.get("categories", []), "place": str(a.get("category", "")), "tags": a.get("tags", []),
 			"dimensions": a.get("dimensions", []), "popularity": int(a.get("download_count", 0))})
 	items.sort_custom(func(x, y): return x.popularity > y.popularity)
 	return {"error": "", "items": items.slice(0, most)}
@@ -202,13 +217,28 @@ static func _acg_api() -> String:
 	return e if e != "" else ACG_API
 
 
+## Particular ones of ambientCG's, by their names.
+static func _acg_these(kind: String, ids: Array, host: Node) -> Dictionary:
+	var items: Array = []
+	for at_ in range(0, ids.size(), 50):
+		var r: Dictionary = await _acg_ask("id=" + ",".join(PackedStringArray(ids.slice(at_, at_ + 50))), kind, host)
+		if str(r.error) != "":
+			return r
+		items.append_array(r.items)
+	return {"error": "", "items": items}
+
+
 static func _acg_search(kind: String, text: String, host: Node, from := 0) -> Dictionary:
-	var q := "%s?type=%s&limit=100&sort=popular&include=title,thumbnails,downloads,dimensions,tags" % [_acg_api(), _acg_type(kind)]
+	var q := "type=%s&sort=popular" % _acg_type(kind)
 	if from > 0:
 		q += "&offset=%d" % from
 	if text.strip_edges() != "":
 		q += "&q=" + text.strip_edges().uri_encode()
-	var data = await GnDownload.get_json(q, host)
+	return await _acg_ask(q, kind, host)
+
+
+static func _acg_ask(question: String, kind: String, host: Node) -> Dictionary:
+	var data = await GnDownload.get_json("%s?%s&limit=100&include=title,thumbnails,downloads,dimensions,tags" % [_acg_api(), question], host)
 	if data == null:
 		return {"error": "ambientCG could not be reached. Check the internet connection.", "items": []}
 	var list: Array = []
@@ -296,6 +326,8 @@ static func get_asset(item: Dictionary, res: String, host: Node, progress := Cal
 			r = await _bk_get(item, host, progress)
 		_:
 			r = {"error": "Unknown source."}
+	if leaving and str(r.get("error", "")) == "" and str(r.get("result", "")) == "":
+		r = {"error": "Stopped."}
 	if str(r.get("error", "")) != "":
 		var m := manifest()
 		var e: Dictionary = m.assets.get(key(str(item.source), str(item.id)), {})
@@ -304,14 +336,20 @@ static func get_asset(item: Dictionary, res: String, host: Node, progress := Cal
 		m.assets[key(str(item.source), str(item.id))] = e
 		_save_manifest(m)
 		return {"error": r.error, "result": "", "label": item.name}
-	_record({"source": item.source, "id": item.id, "name": item.name, "kind": item.kind, "state": "complete",
-		"license": item.get("license", ""), "author": item.get("author", ""), "result": r.result,
-		"files": r.get("files", []), "added": Time.get_datetime_string_from_system(),
-		"url": _page(item)})
-	return {"error": "", "result": r.result, "label": item.name}
+	var bytes := 0
+	for f in r.get("files", []):
+		bytes += FileAccess.get_size(str(f))
+	var whole := {"source": item.source, "id": item.id, "name": item.name, "kind": item.kind, "state": "complete",
+		"license": item.get("license", ""), "author": item.get("author", ""), "result": r.result, "results": r.get("results", []),
+		"files": r.get("files", []), "added": Time.get_datetime_string_from_system(), "url": _page(item)}
+	_let_go(whole)
+	_record(whole)
+	return {"error": "", "result": r.result, "label": item.name, "bytes": bytes}
 
 
 static func _page(item: Dictionary) -> String:
+	if str(item.get("page", "")) != "":
+		return str(item.page)
 	match str(item.source):
 		"polyhaven":
 			return "https://polyhaven.com/a/" + str(item.id)
@@ -323,9 +361,15 @@ static func _page(item: Dictionary) -> String:
 
 
 static func _licence_record(item: Dictionary) -> Dictionary:
-	return {"license": str(item.get("license", "CC0-1.0")), "author": str(item.get("author", "")),
-		"source": _page(item), "attribution": "" if str(item.get("license", "")) == "CC0-1.0" else
+	var r := {"license": str(item.get("license", "CC0-1.0")), "author": str(item.get("author", "")),
+		"source": _page(item), "attribution": "" if str(item.get("license", "CC0-1.0")) == "CC0-1.0" else
 		"%s by %s, from %s (%s)" % [item.name, item.get("author", "its author"), SOURCES.get(item.source, item.source), item.get("license", "")]}
+	# What it is, for the library's search and order.
+	if str(item.get("place", "")) != "":
+		r["group"] = str(item.place).get_slice("/", item.place.get_slice_count("/") - 1)
+	if item.get("tags") is Array and not (item.tags as Array).is_empty():
+		r["tags"] = (item.tags as Array).slice(0, 24)
+	return r
 
 
 static func _write_licence(path: String, item: Dictionary) -> void:
@@ -395,16 +439,158 @@ static func _ph_get(item: Dictionary, res: String, host: Node, progress: Callabl
 				if not r2.ok:
 					return {"error": r2.error}
 				got.append(dest)
-			var cat := "props"
-			for c in item.get("categories", []):
-				if PH_CATEGORY.has(str(c)):
-					cat = PH_CATEGORY[str(c)]
-					break
-			var add: Dictionary = await _aside(GnAssets.add_to_user_library.bind(main, cat, str(item.name), _licence_record(item)))
+			# Leaves and grilles are pictures cut out along an outline, which comes as a picture of its own.
+			var outlines := {}
+			var cut := _outlines(files, res, inc)
+			for rel in cut:
+				var dest := src.path_join(str(rel)).get_base_dir().path_join(str(cut[rel].url).get_file().get_slice("?", 0))
+				var r3: Dictionary = await GnDownload.fetch(str(cut[rel].url), dest, host,
+					{"md5": cut[rel].get("md5", ""), "size": cut[rel].get("size", 0), "progress": progress, "cancelled": cancelled})
+				if not r3.ok:
+					return {"error": r3.error}
+				got.append(dest)
+				outlines[str(rel)] = dest.trim_prefix(src + "/")
+			var cat := ph_category(item.get("categories", []), str(item.get("place", "")))
+			var add := await _add_model(main, cat, item, host, progress, outlines)
 			if str(add.error) != "" and not str(add.error).contains("already has"):
 				return {"error": add.error}
-			return {"result": add.path, "files": got}
+			return {"result": add.path, "results": add.get("paths", []), "files": got}
 	return {"error": "Unknown kind."}
+
+
+## A model of more triangles than this that grows is made light first.
+const HEAVY := 500000
+
+
+# How many triangles there are in a .gltf, from its own tables (what a
+# source's list says of it is not to be relied on).
+static func _triangles_in(file: String) -> int:
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(file)) if file.get_extension().to_lower() == "gltf" else null
+	if not d is Dictionary:
+		return 0
+	var tables: Array = d.get("accessors", [])
+	var in_mesh: Array = []
+	for m in d.get("meshes", []):
+		var n := 0
+		for p in m.get("primitives", []):
+			var i := int(p.get("indices", p.get("attributes", {}).get("POSITION", -1)))
+			if i >= 0 and i < tables.size() and int(p.get("mode", 4)) == 4:
+				n += int(tables[i].get("count", 0)) / 3
+		in_mesh.append(n)
+	var all := 0
+	for node in d.get("nodes", []):
+		var m := int(node.get("mesh", -1))
+		if m >= 0 and m < in_mesh.size():
+			all += in_mesh[m]
+	return all
+
+
+## The outlines of a Poly Haven model's cut-out pictures: {its colour picture's
+## place in the model's folder: the file that has the outline}. (Its glTF comes
+## with JPEGs, which cannot hold one: without it a leaf is a card.)
+static func _outlines(files: Dictionary, res: String, pictures: Dictionary) -> Dictionary:
+	var out := {}
+	for at_ in pictures:
+		var name := str(at_).get_file().get_basename().to_lower()
+		var i := name.rfind("_diff_")
+		if i < 0:
+			continue
+		for word in ["alpha", "opacity"]:
+			for k in files:
+				if out.has(at_) or not str(k).to_lower().ends_with(word):
+					continue
+				var f := _pick(files[k], res, ["jpg", "png"])
+				if not f.is_empty() and str(f.url).get_file().to_lower().begins_with("%s_%s_" % [name.left(i), word]):
+					out[at_] = f
+	return out
+
+
+# Reading JSON makes every number a fraction ("mesh": 0.0), which others who
+# read the file do not take for a place in a list: whole ones made whole again.
+static func _whole(v: Variant) -> Variant:
+	if v is float and v == floorf(v) and absf(v) < 1e15:
+		return int(v)
+	if v is Array:
+		return (v as Array).map(_whole)
+	if v is Dictionary:
+		var out := {}
+		for k in v:
+			out[k] = _whole(v[k])
+		return out
+	return v
+
+
+# A .gltf with the outlines put into the colour pictures they belong to:
+# {"file": the .gltf to read, "made": files that may go afterwards}.
+static func _cut_out(gltf: String, outlines: Dictionary) -> Dictionary:
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(gltf)) if not outlines.is_empty() else null
+	var made: Array = []
+	if not d is Dictionary:
+		return {"file": gltf, "made": made}
+	var dir := gltf.get_base_dir()
+	for im in d.get("images", []):
+		var uri := str(im.get("uri", "")).uri_decode()
+		if not outlines.has(uri):
+			continue
+		var colour := Image.load_from_file(dir.path_join(uri))
+		var line := Image.load_from_file(dir.path_join(str(outlines[uri])))
+		if colour == null or line == null or colour.is_empty() or line.is_empty():
+			continue
+		colour.clear_mipmaps()
+		line.clear_mipmaps()
+		if line.get_size() != colour.get_size():
+			line.resize(colour.get_width(), colour.get_height(), Image.INTERPOLATE_LANCZOS)
+		colour.convert(Image.FORMAT_RGBA8)
+		line.convert(Image.FORMAT_L8)
+		var dots := colour.get_data()
+		var there := line.get_data()
+		for i in there.size():
+			dots[i * 4 + 3] = there[i]
+		var png := dir.path_join(uri.get_basename() + "_cut.png")
+		if Image.create_from_data(colour.get_width(), colour.get_height(), false, Image.FORMAT_RGBA8, dots).save_png(png) == OK:
+			made.append(png)
+			im["uri"] = png.trim_prefix(dir + "/").uri_encode().replace("%2F", "/")
+			im["mimeType"] = "image/png"
+	if made.is_empty():
+		return {"file": gltf, "made": made}
+	var out := gltf.get_basename() + "_cut.gltf"
+	var f := FileAccess.open(out, FileAccess.WRITE)
+	if f == null:
+		return {"file": gltf, "made": made}
+	f.store_string(JSON.stringify(_whole(d)))
+	f.close()
+	made.append(out)
+	return {"file": out, "made": made}
+
+
+# A downloaded model as library items: each version of it one, with its leaves
+# cut out, and a tree of millions of triangles made light first (by the
+# built-in engine), so that a scene can have dozens of them.
+static func _add_model(file: String, cat: String, item: Dictionary, host: Node, progress := Callable(), outlines := {}) -> Dictionary:
+	var cut: Dictionary = await _aside(_cut_out.bind(file, outlines))
+	file = cut.file
+	var light := ""
+	if cat in ["trees", "plants"] and _triangles_in(file) > HEAVY:
+		if progress.is_valid():
+			progress.call(0, 0, "Making %s light enough to use often" % item.name)
+		var tall := 0.0
+		for d in item.get("dimensions", []) if item.get("dimensions") is Array else []:
+			tall = maxf(tall, float(d) / 1000.0)
+		light = GnPaths.cache_dir("blend").path_join("%s_light.glb" % str(item.id).validate_filename())
+		DirAccess.make_dir_recursive_absolute(light.get_base_dir())
+		var r: Dictionary = await GnBlender.convert(host, {"mode": "tree", "input": file, "output": light, "triangles": 300000 if tall < 9.0 else 700000})
+		if str(r.get("error", "")) != "" or not FileAccess.file_exists(light):
+			print("Oriel library: %s stays as it is: %s" % [item.name, r.get("error", "")])
+			light = ""
+	var add: Dictionary = await _aside(GnAssets.add_to_user_library.bind(light if light != "" else file, cat, str(item.name), _licence_record(item), {"each": true}))
+	for f in cut.made + ([light] if light != "" else []):
+		DirAccess.remove_absolute(f)
+	# Its materials were made beside the program; the program itself lets them
+	# go, a few frames later, when the engine is done with them (see make_material).
+	for i in 6:
+		await host.get_tree().process_frame
+	add.erase("held")
+	return add
 
 
 # Does a slow piece of work (reading large pictures, converting a model) beside
@@ -412,10 +598,28 @@ static func _ph_get(item: Dictionary, res: String, host: Node, progress: Callabl
 static func _aside(job: Callable) -> Variant:
 	var got := []
 	var task := WorkerThreadPool.add_task(func(): got.append(job.call()), false, "Oriel library")
+	_going[task] = true
 	while not WorkerThreadPool.is_task_completed(task):
 		await (Engine.get_main_loop() as SceneTree).process_frame
 	WorkerThreadPool.wait_for_task_completion(task)
+	_going.erase(task)
 	return got[0]
+
+
+static var _going := {}
+## The program is closing: what is being made is not made to the end.
+static var leaving := false
+
+
+## Waits for what goes on beside the program, before it closes: a moment, as
+## nothing new is begun. (Work of that kind asks the engine for things, which a
+## closing program answers no more: each would wait for the other for ever.)
+static func put_by(tree: SceneTree) -> void:
+	leaving = true
+	GnBlender.stop_converting()
+	while not _going.is_empty():
+		await tree.process_frame
+	leaving = false
 
 
 ## The file of a resolution and format from Poly Haven's file tree,
@@ -440,7 +644,7 @@ static func _acg_get(item: Dictionary, res: String, host: Node, progress: Callab
 	var dl = item.get("downloads")
 	if dl is Array:
 		for d in dl:
-			if d is Dictionary and str(d.get("attribute", "")).to_upper() == "%s-%s" % [R, fmt.to_upper()]:
+			if d is Dictionary and str(d.get("attributes", d.get("attribute", ""))).to_upper() == "%s-%s" % [R, fmt.to_upper()]:
 				for k in ["url", "downloadLink", "link"]:
 					if str(d.get(k, "")).begins_with("http"):
 						url = str(d[k])
@@ -481,6 +685,7 @@ static func _acg_get(item: Dictionary, res: String, host: Node, progress: Callab
 		if which != "file":
 			maps[which] = dest
 	reader.close()
+	out_files.append(zip)
 	match str(item.kind):
 		"materials":
 			if not maps.has("albedo"):
@@ -489,7 +694,7 @@ static func _acg_get(item: Dictionary, res: String, host: Node, progress: Callab
 			var dims = item.get("dimensions")
 			if dims is Dictionary and float(dims.get("x", 0)) > 0.0:
 				tile = float(dims.x) / 100.0
-			return {"result": make_material(str(item.id), maps, tile, item), "files": out_files}
+			return {"result": await _aside(make_material.bind(str(item.id), maps, tile, item)), "files": out_files}
 		"skies":
 			for f in out_files:
 				if str(f).ends_with(".hdr"):
@@ -502,7 +707,7 @@ static func _acg_get(item: Dictionary, res: String, host: Node, progress: Callab
 		"models":
 			for f in out_files:
 				if str(f).ends_with(".gltf") or str(f).ends_with(".glb"):
-					var add := GnAssets.add_to_user_library(f, "props", str(item.name), _licence_record(item))
+					var add: Dictionary = await _aside(GnAssets.add_to_user_library.bind(f, "props", str(item.name), _licence_record(item)))
 					if str(add.error) != "" and not str(add.error).contains("already has"):
 						return {"error": add.error}
 					return {"result": add.path, "files": out_files}
@@ -553,42 +758,49 @@ static func make_material(id: String, maps: Dictionary, tile_m: float, item: Dic
 	var dir := library().path_join("materials")
 	var tex_dir := dir.path_join(id)
 	DirAccess.make_dir_recursive_absolute(tex_dir)
-	var m := StandardMaterial3D.new()
-	m.resource_name = str(item.get("name", id))
-	m.uv1_triplanar = true
-	m.uv1_world_triplanar = true
 	var s := 1.0 / maxf(tile_m, 0.05)
-	m.uv1_scale = Vector3(s, s, s)
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var press := GnPress.new()
+	var pictures: Array = []
+	var lines := PackedStringArray(["resource_name = %s" % var_to_str(str(item.get("name", id)))])
 	if maps.get("color") is Array:
 		var c: Array = maps.color
-		m.albedo_color = Color(float(c[0]), float(c[1]), float(c[2])).linear_to_srgb()
-	var press := GnPress.new()
-	for k in ["albedo", "normal", "roughness", "ao", "height"]:
-		if not maps.has(k) or not maps[k] is String:
+		lines.append("albedo_color = %s" % var_to_str(Color(float(c[0]), float(c[1]), float(c[2])).linear_to_srgb()))
+	# (The height is for the Relief slider on the Materials page; flat until that is raised.)
+	for k in [["albedo", "albedo_texture"], ["normal", "normal_texture"], ["roughness", "roughness_texture"], ["ao", "ao_texture"], ["height", "heightmap_texture"]]:
+		if leaving:
+			return ""
+		if not maps.has(k[0]) or not maps[k[0]] is String:
 			continue
-		var img := Image.load_from_file(maps[k])
+		var img := Image.load_from_file(maps[k[0]])
 		if img == null or img.is_empty():
 			continue
-		var tex := GnPaths.save_texture(img, tex_dir.path_join("%s.res" % k), 2048, press)
-		match k:
-			"albedo":
-				m.albedo_texture = tex
-			"normal":
-				m.normal_enabled = true
-				m.normal_texture = tex
-			"roughness":
-				m.roughness_texture = tex
-				m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-			"ao":
-				m.ao_enabled = true
-				m.ao_texture = tex
-				m.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-			"height":
-				# For the Relief slider (Materials page); flat until that is raised.
-				m.heightmap_texture = tex
+		# (One number a dot, in one channel: a third of the size, here and on the graphics card.
+		# Hollows and heights are broad things: half as fine is as good.)
+		if k[0] in ["roughness", "ao", "height"]:
+			if img.is_compressed():
+				img.decompress()
+			img.convert(Image.FORMAT_L8)
+		if not GnPaths.keep_texture(img, tex_dir.path_join("%s.res" % k[0]), 1024 if k[0] in ["ao", "height"] else 2048, press):
+			continue
+		pictures.append("[ext_resource type=\"Texture2D\" path=\"%s/%s.res\" id=\"%d\"]" % [id, k[0], pictures.size() + 1])
+		if k[0] == "normal":
+			lines.append("normal_enabled = true")
+		elif k[0] == "ao":
+			lines.append("ao_enabled = true")
+		lines.append("%s = ExtResource(\"%d\")" % [k[1], pictures.size()])
+	lines.append("uv1_scale = %s" % var_to_str(Vector3(s, s, s)))
+	lines.append_array(["uv1_triplanar = true", "uv1_world_triplanar = true",
+		"texture_filter = %d" % BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC])
+	# Written as it is on the disk, not made and saved: this runs beside the
+	# program, and a material made there can stop the whole of it (the engine
+	# readies a material's shader on one thread while another lets it go, each
+	# holding what the other waits for).
 	var path := dir.path_join("%s.tres" % id)
-	ResourceSaver.save(m, path)
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		return ""
+	f.store_string("[gd_resource type=\"StandardMaterial3D\" format=3]\n\n%s\n\n[resource]\n%s\n" % ["\n".join(pictures), "\n".join(lines)])
+	f.close()
 	_write_licence(dir.path_join("%s.license.json" % id), item)
 	return path
 
@@ -608,13 +820,33 @@ static func user_materials() -> Array[String]:
 # ------------------------------------------------------------------ the starter pack
 
 static func starter_pack() -> Dictionary:
-	var d = JSON.parse_string(FileAccess.get_file_as_string(STARTER))
+	# (Tests have one of their own, for the stand-in servers.)
+	var e := OS.get_environment("ORIEL_STARTER_PACK")
+	var d = JSON.parse_string(FileAccess.get_file_as_string(e if e != "" else STARTER))
 	return d if d is Dictionary else {}
 
 
-## How large each pack is, about, in megabytes ("everything" is an estimate:
-## it is whatever the sources have by now).
-const PACK_MB := {"small": 150, "standard": 700, "large": 2500, "everything": 25000}
+## What a size is, in numbers: {"fetch_mb", "disk_mb", "skies", "materials", "models"}.
+static func pack_size(size: String) -> Dictionary:
+	var d: Variant = starter_pack().get("sizes", {}).get(size, {})
+	var out := {"fetch_mb": 0, "disk_mb": 0, "skies": 0, "materials": 0, "models": 0}
+	if d is Dictionary:
+		out.merge(d, true)
+	return out
+
+
+const ORDER := ["small", "standard", "large"]
+
+
+## The chosen ones of a group up to a size: each size has what the smaller ones have, and more.
+static func _chosen(group: Dictionary, size: String) -> Array:
+	var out: Array = []
+	for s in ORDER:
+		if group.get(s) is Array:
+			out.append_array(group[s])
+		if s == size:
+			break
+	return out
 
 
 ## What a pack (small, standard, large, everything) is made of, asked of the
@@ -624,7 +856,7 @@ static func plan_pack(size: String, host: Node, cancelled := Callable()) -> Dict
 	var errors: Array = []
 	if size == "everything":
 		# Every sky, material and model there is, at the size that suits work on a screen;
-		# the favourites of the standard pack come first, so they are there soonest.
+		# the chosen ones of the standard pack come first, so they are there soonest.
 		var first := await plan_pack("standard", host, cancelled)
 		plan.append_array(first.items)
 		errors.append_array(first.errors)
@@ -642,7 +874,8 @@ static func plan_pack(size: String, host: Node, cancelled := Callable()) -> Dict
 					plan.append([it, g[2]])
 		return {"items": plan, "errors": errors}
 	for group in starter_pack().get("groups", []):
-		var count: int = int(group.get("count", {}).get(size, 0))
+		var chosen := _chosen(group, size)
+		var count: int = maxi(int(group.get("count", {}).get(size, 0)), chosen.size())
 		if count <= 0 or (cancelled.is_valid() and cancelled.call()):
 			continue
 		var res: String = str(group.get("resolution", {}).get(size, "2k"))
@@ -661,7 +894,11 @@ static func plan_pack(size: String, host: Node, cancelled := Callable()) -> Dict
 						plan.append([it, res])
 						taken += 1
 			continue
-		var r: Dictionary = await search(str(group.source), str(group.kind), "", host)
+		var r: Dictionary
+		if not chosen.is_empty() and str(group.source) == "ambientcg":
+			r = await _acg_these(str(group.kind), chosen, host)
+		else:
+			r = await search(str(group.source), str(group.kind), "", host, true, not chosen.is_empty())
 		if str(r.error) != "":
 			if not str(r.error) in errors:
 				errors.append(str(r.error))
@@ -670,25 +907,34 @@ static func plan_pack(size: String, host: Node, cancelled := Callable()) -> Dict
 		var by_id := {}
 		for it in r.items:
 			by_id[str(it.id)] = it
-		for id in group.get("prefer", []):
-			if by_id.has(str(id)) and wanted.size() < count:
+		for id in chosen + group.get("prefer", []):
+			if by_id.has(str(id)) and wanted.size() < count and not by_id[str(id)] in wanted:
 				wanted.append(by_id[str(id)])
-		var cats: Array = group.get("categories", [])
-		for it in r.items:
-			if wanted.size() >= count:
-				break
-			if it in wanted:
-				continue
-			if not cats.is_empty():
-				var hit := false
-				for c in it.get("categories", []):
-					hit = hit or str(c) in cats
-				if not hit:
+		if chosen.is_empty():
+			# Topped up with the source's most fetched, of the useful kinds.
+			var cats: Array = group.get("categories", [])
+			for it in r.items:
+				if wanted.size() >= count:
+					break
+				if it in wanted:
 					continue
-			wanted.append(it)
+				if not cats.is_empty() and not it.get("categories", []).any(func(c): return str(c) in cats):
+					continue
+				wanted.append(it)
 		for it in wanted:
-			plan.append([it, res])
+			plan.append([it, _fitting(it) if res == "fit" else res])
 	return {"items": plan, "errors": errors}
+
+
+## How fine a model's pictures need to be: on a thing longer than 60 cm 2k, on
+## a smaller one 1k is as fine; a plant's are a sheet of its leaves.
+static func _fitting(item: Dictionary) -> String:
+	if str(item.get("place", "")).begins_with("Nature/Plants"):
+		return "1k"
+	var longest := 0.0
+	for d in item.get("dimensions", []) if item.get("dimensions") is Array else []:
+		longest = maxf(longest, float(d))
+	return "2k" if longest > 600.0 else "1k"
 
 
 ## Whether an error means the source itself cannot be reached (so the rest of it need not be tried now).
@@ -730,33 +976,139 @@ static func get_starter_pack(size: String, host: Node, progress := Callable(), c
 	return {"done": done, "failed": failed, "stopped": false, "total": plan.size()}
 
 
-## Assets the starter-pack script (tools/oriel_assets.py) downloaded while
-## Oriel was closed: their materials become presets and their models library
-## items. Returns how many were added.
-static func import_pending(host: Node) -> int:
+## Whether something is waiting for import_pending: what the script
+## (tools/oriel_assets.py) fetched, or a pack unpacked into the library folder.
+static func has_pending() -> bool:
+	if library() == "":
+		return false
+	if not pack_lists().is_empty():
+		return true
+	for e in manifest().assets.values():
+		if str(e.get("state", "")) == "downloaded" and e.get("pending") is Dictionary:
+			return true
+	return false
+
+
+## The lists of packs that were unpacked into the library folder and not taken up yet (gn_pack.gd).
+static func pack_lists() -> Array:
+	var dir := online_dir().path_join("packs")
+	if not DirAccess.dir_exists_absolute(dir):
+		return []
+	return Array(DirAccess.get_files_at(dir)).filter(func(f): return str(f).ends_with(".json")).map(func(f): return dir.path_join(f))
+
+
+## Assets that were downloaded while Oriel was closed (tools/oriel_assets.py)
+## or came in a pack: their materials become presets and their models library
+## items. `progress` gets (done, total, name). Returns how many were added.
+static func import_pending(host: Node, progress := Callable(), cancelled := Callable()) -> int:
+	# Asked from two places at once (the program as it starts, the page as it
+	# opens), it is done once.
+	if _taking:
+		while _taking:
+			await host.get_tree().process_frame
+		return 0
+	_taking = true
+	var n: int = await _take_all(host, progress, cancelled)
+	_taking = false
+	return n
+
+
+static var _taking := false
+
+
+static func _take_all(host: Node, progress: Callable, cancelled: Callable) -> int:
 	var m := manifest()
+	# A pack's list goes into the record; what the library has already stays as it is.
+	for list in pack_lists():
+		var d = JSON.parse_string(FileAccess.get_file_as_string(list))
+		if d is Dictionary and d.get("assets") is Dictionary:
+			for k in d.assets:
+				var e = d.assets[k]
+				if not e is Dictionary or str(m.assets.get(k, {}).get("state", "")) in ["complete", "downloaded"]:
+					continue
+				if str(e.get("state", "")) == "complete" and not FileAccess.file_exists(at(str(e.get("result", "")))):
+					continue
+				if str(e.get("state", "")) == "complete":
+					e["result"] = at(str(e.result))
+				m.assets[k] = e
+		_save_manifest(m)
+		DirAccess.remove_absolute(list)
+	var waiting: Array = m.assets.keys().filter(func(k): return str(m.assets[k].get("state", "")) == "downloaded" and m.assets[k].get("pending") is Dictionary)
 	var added := 0
-	for k in m.assets:
+	for i in waiting.size():
+		if cancelled.is_valid() and cancelled.call():
+			break
+		var k: String = waiting[i]
 		var e: Dictionary = m.assets[k]
-		if str(e.get("state", "")) != "downloaded" or not e.get("pending") is Dictionary:
-			continue
+		if progress.is_valid():
+			progress.call(i, waiting.size(), str(e.get("name", k)))
 		var p: Dictionary = e.pending
-		var item := {"source": e.source, "id": e.id, "name": e.get("name", e.id), "kind": e.kind,
-			"license": e.get("license", "CC0-1.0"), "author": e.get("author", "")}
+		var item := {"source": e.get("source", ""), "id": e.get("id", k), "name": e.get("name", e.get("id", k)), "kind": e.get("kind", ""),
+			"license": e.get("license", "CC0-1.0"), "author": e.get("author", ""), "place": p.get("place", ""), "tags": p.get("tags", []), "page": e.get("url", ""),
+			"dimensions": p.get("dimensions", [])}
 		var result := ""
-		if str(e.kind) == "materials" and p.get("maps") is Dictionary:
-			result = make_material(str(e.id), p.maps, float(p.get("tile", 2.0)), item)
-		elif str(e.kind) == "models" and str(p.get("model", "")) != "":
-			var add := GnAssets.add_to_user_library(str(p.model), str(p.get("category", "props")), str(item.name), _licence_record(item))
-			if str(add.error) == "" or str(add.error).contains("already has"):
+		var took := false
+		if str(item.kind) == "materials" and p.get("maps") is Dictionary:
+			var maps := {}
+			for w in p.maps:
+				maps[w] = at(str(p.maps[w])) if p.maps[w] is String else p.maps[w]
+			var made := library().path_join("materials").path_join("%s.tres" % item.id)
+			if maps.values().any(func(f): return f is String and not FileAccess.file_exists(f)):
+				# Its pictures are gone: it was made already (and the program stopped before it could write that down), or it has to be fetched again.
+				result = made if FileAccess.file_exists(made) else ""
+			else:
+				result = await _aside(make_material.bind(str(item.id), maps, float(p.get("tile", 2.0)), item))
+			took = result != ""
+		elif str(item.kind) == "models" and str(p.get("model", "")) != "":
+			var add := await _add_model(at(str(p.model)), str(p.get("category", "props")), item, host, Callable(), p.get("outlines", {}))
+			took = str(add.error) == "" or str(add.error).contains("already has")
+			if took:
 				result = str(add.path)
-		if result != "":
+				e["results"] = add.get("paths", [])
+		if leaving and not took:
+			break
+		if took:
 			e["state"] = "complete"
 			e["result"] = result
 			e.erase("pending")
-			m.assets[k] = e
 			added += 1
+		else:
+			print("Oriel library: %s has to be fetched again." % item.name)
+			m.assets.erase(k)
+		# (Written down first, then what it was made from is let go.)
+		_save_manifest(m)
+		if took:
+			_let_go(e)
 		await host.get_tree().process_frame
 	if added > 0:
 		_save_manifest(m)
 	return added
+
+
+## A path in the library's records: as it is, or from the library's folder.
+static func at(path: String) -> String:
+	return path if path == "" or path.is_absolute_path() else library().path_join(path)
+
+
+# What a material or a model was made from is not needed once it is in the
+# library: the files are as large again, and can be fetched again.
+static func _let_go(entry: Dictionary) -> void:
+	var home := online_dir()
+	var dirs := {}
+	for f in entry.get("files", []):
+		var path := at(str(f)).simplify_path()
+		if not path.begins_with(home + "/") or path == str(entry.get("result", "")):
+			continue
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
+		dirs[path.get_base_dir()] = true
+	# The folders they lay in, when nothing else is in them (deepest first).
+	var left: Array = dirs.keys()
+	left.sort_custom(func(a, b): return a.length() > b.length())
+	for d: String in left:
+		while d.begins_with(home + "/") and d != home:
+			if not DirAccess.dir_exists_absolute(d) or not DirAccess.get_files_at(d).is_empty() or not DirAccess.get_directories_at(d).is_empty():
+				break
+			DirAccess.remove_absolute(d)
+			d = d.get_base_dir()
+	entry["files"] = []

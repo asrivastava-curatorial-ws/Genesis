@@ -29,6 +29,18 @@ class Asset:
 	## From the user's own library rather than the bundled one.
 	var user := false
 
+	## Whether every word of `words` (in small letters) is in its name, its
+	## kind or what it was said to be ("couch" finds a sofa).
+	func answers(words: String) -> bool:
+		if words == "":
+			return true
+		var said := " ".join(PackedStringArray([name.replace("_", " "), category, label(), str(license.get("group", "")),
+			" ".join(PackedStringArray(license.get("tags", []) if license.get("tags") is Array else []))])).to_lower()
+		for w in words.split(" ", false):
+			if not said.contains(w):
+				return false
+		return true
+
 	func label() -> String:
 		# Generated kit carries a proper name in its sidecar ("Kora compact
 		# line array element"); anything else is named after its file.
@@ -64,6 +76,7 @@ static func scan() -> Dictionary:
 			var dir := mine.path_join(category)
 			if not DirAccess.dir_exists_absolute(dir):
 				continue
+			var here: Array = []
 			for file in DirAccess.get_files_at(dir):
 				if file.get_extension() != "scn":
 					continue
@@ -78,7 +91,12 @@ static func scan() -> Dictionary:
 				a.category = category
 				a.license = license
 				a.user = true
-				assets.append(a)
+				here.append(a)
+			# What is alike together: the sofas, then the chairs, then the tables.
+			here.sort_custom(func(x, y):
+				var g := [str(x.license.get("group", "")), str(y.license.get("group", ""))]
+				return g[0] < g[1] if g[0] != g[1] else x.label().naturalnocasecmp_to(y.label()) < 0)
+			assets.append_array(here)
 	return {"assets": assets, "unlicensed": unlicensed}
 
 
@@ -121,8 +139,10 @@ static func file_name_for(label: String) -> String:
 
 ## Adds a model to the user's own library. `license` needs a "license" entry
 ## (what it may be used under); "author", "source" and "attribution" are kept
-## with it. `options`: the import's {scale, up}. Returns {"error": "", "path":
-## the library model} or {"error": a sentence for the user, "path": ""}.
+## with it. `options`: the import's {scale, up}, and "each": true when a file
+## with several versions of one thing in it is to become as many models.
+## Returns {"error": "", "path": the library model, "paths": all of them} or
+## {"error": a sentence for the user, "path": ""}.
 static func add_to_user_library(source: String, category: String, label: String, license: Dictionary, options := {}) -> Dictionary:
 	var mine := user_library_dir()
 	if mine == "":
@@ -140,21 +160,37 @@ static func add_to_user_library(source: String, category: String, label: String,
 		return {"error": "Your library already has a %s called %s. Choose another name." % [category, label.strip_edges()], "path": ""}
 	var opts := options.duplicate()
 	opts.name = name
-	var r := GnModelImport.convert_file(source, dir, opts)
-	if r.error != "":
-		return {"error": r.error, "path": ""}
-	var record := license.duplicate()
-	record.label = label.strip_edges()
-	record.category = category
-	record.added = Time.get_datetime_string_from_system()
-	record.from_file = source.get_file()
-	var f := FileAccess.open(str(r.path).get_basename() + ".license.json", FileAccess.WRITE)
-	if f == null:
-		DirAccess.remove_absolute(r.path)
-		return {"error": "The licence record could not be written in %s." % dir, "path": ""}
-	f.store_string(JSON.stringify(record, "  "))
-	f.close()
-	return {"error": "", "path": r.path}
+	opts.erase("each")
+	opts.grows = category in ["trees", "plants", "grass"]
+	var made: Array = []
+	if options.get("each", false):
+		var r := GnModelImport.convert_each(source, dir, opts)
+		if r.error != "":
+			return {"error": r.error, "path": ""}
+		made = r.models
+	else:
+		var r := GnModelImport.convert_file(source, dir, opts)
+		if r.error != "":
+			return {"error": r.error, "path": ""}
+		made = [{"path": r.path, "version": "", "held": r.held}]
+	for m in made:
+		var record := license.duplicate()
+		var word := str(m.version)
+		record.label = label.strip_edges() + ("" if word == "" else (" " + word if word.length() == 1 else ", " + WORN_WORDS.get(word, word)))
+		record.category = category
+		record.added = Time.get_datetime_string_from_system()
+		record.from_file = source.get_file()
+		var f := FileAccess.open(str(m.path).get_basename() + ".license.json", FileAccess.WRITE)
+		if f == null:
+			DirAccess.remove_absolute(m.path)
+			return {"error": "The licence record could not be written in %s." % dir, "path": ""}
+		f.store_string(JSON.stringify(record, "  "))
+		f.close()
+	return {"error": "", "path": made[0].path, "paths": made.map(func(m): return m.path), "held": made.map(func(m): return m.held)}
+
+
+## How the worn version of a thing is called in the library.
+const WORN_WORDS := {"rust": "rusted", "rusty": "rusted", "graffiti": "with graffiti"}
 
 
 ## Takes a model out of the user's own library. Projects that used it keep
@@ -166,6 +202,29 @@ static func remove_from_user_library(path: String) -> String:
 		if FileAccess.file_exists(f) and DirAccess.remove_absolute(f) != OK:
 			return "%s could not be removed." % f.get_file()
 	return ""
+
+
+## What the kinds of one plant have in common ("Fern 02 A", "B"... out of one
+## file), or "" for a model that is the only one of its kind.
+static func family(path: String, license: Dictionary) -> String:
+	var stem := path.get_file().get_basename()
+	if stem.length() < 3 or stem[-2] != "_" or stem[-1] < "a" or stem[-1] > "z" or str(license.get("from_file", "")) == "" or not str(license.get("label", "")).ends_with(" " + stem[-1].to_upper()):
+		return ""
+	return "%s/%s|%s" % [path.get_base_dir(), stem.left(-1), license.from_file]
+
+
+## A model of the library with the other kinds of it, itself first.
+static func siblings(path: String) -> Array[String]:
+	var out: Array[String] = [path]
+	var mine := family(path, _read_license(path))
+	if mine == "":
+		return out
+	var start := path.get_file().get_basename().left(-1)
+	for f in DirAccess.get_files_at(path.get_base_dir()):
+		var other := path.get_base_dir().path_join(f)
+		if f.get_extension() == "scn" and f.begins_with(start) and other != path and family(other, _read_license(other)) == mine:
+			out.append(other)
+	return out
 
 
 ## The model to put in the open project: a bundled model as it is, one of the

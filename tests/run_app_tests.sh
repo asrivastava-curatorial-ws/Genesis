@@ -49,7 +49,7 @@ python3 "$HERE/tests/make_online_fixtures.py" "$TMP/mock" $PORT > /dev/null
 python3 "$HERE/tests/mock_server.py" "$TMP/mock" $PORT > /dev/null 2>&1 &
 MOCK=$!
 up $PORT
-ORIEL_POLYHAVEN_API=http://127.0.0.1:$PORT/ph ORIEL_POLYHAVEN_THUMBS=http://127.0.0.1:$PORT/files \
+ORIEL_STARTER_PACK="$HERE/tests/fixtures/starter_pack.json" ORIEL_POLYHAVEN_API=http://127.0.0.1:$PORT/ph ORIEL_POLYHAVEN_THUMBS=http://127.0.0.1:$PORT/files \
 	timeout 240 "$GODOT" --headless --path "$TMP" -s res://tests/app/online_tests.gd > "$TMP/online.txt" 2>&1
 online=$?
 kill $MOCK 2>/dev/null
@@ -62,7 +62,7 @@ python3 "$HERE/tests/make_online_fixtures.py" "$TMP/mock2" $PORT many > /dev/nul
 python3 "$HERE/tests/mock_server.py" "$TMP/mock2" $PORT 0.15 > /dev/null 2>&1 &
 MOCK=$!
 up $PORT
-ORIEL_POLYHAVEN_API=http://127.0.0.1:$PORT/ph ORIEL_POLYHAVEN_THUMBS=http://127.0.0.1:$PORT/files ORIEL_AMBIENTCG_API=http://127.0.0.1:$PORT/acg/assets \
+ORIEL_STARTER_PACK="$HERE/tests/fixtures/starter_pack.json" ORIEL_POLYHAVEN_API=http://127.0.0.1:$PORT/ph ORIEL_POLYHAVEN_THUMBS=http://127.0.0.1:$PORT/files ORIEL_AMBIENTCG_API=http://127.0.0.1:$PORT/acg/assets \
 	timeout 300 "$GODOT" --headless --path "$TMP" -s res://tests/app/library_tests.gd > "$TMP/library.txt" 2>&1
 library=$?
 kill $MOCK 2>/dev/null

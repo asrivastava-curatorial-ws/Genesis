@@ -13,7 +13,6 @@ const GnHost := preload("res://addons/genesis/core/gn_host.gd")
 
 const SOURCES := {"BlendKit": "blendkit", "Poly Haven (CC0)": "polyhaven", "ambientCG (CC0)": "ambientcg"}
 const KINDS := {"Models": "models", "Materials": "materials", "Skies": "skies"}
-const PACKS := {"Small (about 150 MB)": "small", "Standard (about 700 MB)": "standard", "Large (about 2.5 GB)": "large"}
 
 var _source: OptionButton
 var _kind: OptionButton
@@ -84,13 +83,13 @@ func _init() -> void:
 		for c in [_pack, _pack_button]:
 			c.visible = false
 			add_child(c)
-		GnUi.note(self, "Poly Haven and ambientCG: CC0. BlendKit: the licence shown with each; its account is free.")
+		GnUi.note(self, "Powered by Poly Haven (CC0) and ambientCG (CC0). BlendKit: the licence shown with each; its account is free.")
 		_changed_source()
 		return
 	GnUi.heading(self, "Starter pack")
 	GnUi.note(self, "The most useful free skies, materials and models in one go. Everything is kept; stop at any time and carry on later, nothing is downloaded twice. With BlendKit connected and logged in, its best free models and materials come too.")
-	_pack = GnUi.option(self, "Size", PACKS.keys(), func(_t): pass)
-	GnUi.select_text(_pack, "Standard (about 700 MB)")
+	_pack = GnUi.option(self, "Size", GnOnline.ORDER.map(func(s): return "%s (about %.1f GB)" % [s.capitalize(), GnOnline.pack_size(s).fetch_mb / 1000.0]), func(_t): pass)
+	_pack.select(0)
 	_pack_button = GnUi.button(self, "Download the starter pack", _starter, "download")
 	GnUi.note(self, "Poly Haven assets: powered by Poly Haven, CC0. ambientCG assets: CC0. BlendKit assets: the licence shown with each (royalty-free or CC0); a BlendKit account is free.")
 	GnUi.button(self, "Show my library folder", func(): OS.shell_show_in_file_manager(GnHost.user_library_dir()), "folder_open")
@@ -262,7 +261,7 @@ func _starter() -> void:
 	_cancel = false
 	_pack_button.disabled = true
 	_stop.visible = true
-	var size: String = PACKS.get(_pack.get_item_text(_pack.selected), "standard")
+	var size: String = GnOnline.ORDER[clampi(_pack.selected, 0, GnOnline.ORDER.size() - 1)]
 	_status.text = "Planning the starter pack…"
 	var r: Dictionary = await GnOnline.get_starter_pack(size, self, func(done, total, line):
 		_status.text = "Starter pack: %d of %d · %s" % [done, total, line] if total > 0 else line, func(): return _cancel)

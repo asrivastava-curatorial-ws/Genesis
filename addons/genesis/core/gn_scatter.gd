@@ -107,6 +107,9 @@ static func create_group(path: String) -> Node3D:
 	group.set_meta(GnScene.ROLE, "scatter")
 	group.set_meta(SOURCE, path)
 	var models := variants(path)
+	if models.size() == 1:
+		# The kinds of one plant that came in one file (gn_assets.gd) grow mixed.
+		models = GnAssets.siblings(path)
 	if models.size() > 1:
 		group.set_meta(VARIANT, models.size())
 	for v in models.size():

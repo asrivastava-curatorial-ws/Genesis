@@ -120,6 +120,20 @@ static func texture_from_file(source: String, dir: String, _exact := false) -> T
 ## (so a scene that uses it refers to the file rather than carrying a copy).
 ## With a `press` (gn_press.gd) it is made small for the graphics card first.
 static func save_texture(img: Image, dest: String, max_side := 4096, press: RefCounted = null) -> Texture2D:
+	var tex := _made_texture(img, max_side, press)
+	DirAccess.make_dir_recursive_absolute(dest.get_base_dir())
+	if ResourceSaver.save(tex, dest, ResourceSaver.FLAG_COMPRESS) != OK:
+		return tex
+	return ResourceLoader.load(dest, "", ResourceLoader.CACHE_MODE_REPLACE) as Texture2D
+
+
+## The same for a picture that only has to be on the disk. Whether it is.
+static func keep_texture(img: Image, dest: String, max_side := 4096, press: RefCounted = null) -> bool:
+	DirAccess.make_dir_recursive_absolute(dest.get_base_dir())
+	return ResourceSaver.save(_made_texture(img, max_side, press), dest, ResourceSaver.FLAG_COMPRESS) == OK
+
+
+static func _made_texture(img: Image, max_side: int, press: RefCounted) -> ImageTexture:
 	if img.is_compressed():
 		img.decompress()
 	if img.get_width() > max_side or img.get_height() > max_side:
@@ -127,13 +141,7 @@ static func save_texture(img: Image, dest: String, max_side := 4096, press: RefC
 		img.resize(roundi(img.get_width() * s), roundi(img.get_height() * s), Image.INTERPOLATE_LANCZOS)
 	if not img.has_mipmaps():
 		img.generate_mipmaps()
-	if press:
-		img = press.squeeze(img)
-	var tex := ImageTexture.create_from_image(img)
-	DirAccess.make_dir_recursive_absolute(dest.get_base_dir())
-	if ResourceSaver.save(tex, dest, ResourceSaver.FLAG_COMPRESS) != OK:
-		return tex
-	return ResourceLoader.load(dest, "", ResourceLoader.CACHE_MODE_REPLACE) as Texture2D
+	return ImageTexture.create_from_image(press.squeeze(img) if press else img)
 
 
 ## Saves a drawn texture (tiles, weathering, site imagery) at `path`. Inside the

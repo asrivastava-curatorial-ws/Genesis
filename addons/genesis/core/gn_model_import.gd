@@ -36,7 +36,8 @@ const ENGINE_EXTENSIONS := ["ifc", "usd", "usda", "usdc", "usdz", "dae", "3ds", 
 ## The formats for a message, the common ones first.
 const EXTENSIONS_TEXT := "GLB, glTF, FBX, OBJ, IFC, USD, Collada (DAE), 3DS, STL, PLY, Alembic or .blend"
 const OPTIONS_META := &"gn_import_options"
-const DEFAULT_OPTIONS := {"scale": 1.0, "up": "y", "name": ""}
+## `grows`: it is a plant, whose leaves let light through.
+const DEFAULT_OPTIONS := {"scale": 1.0, "up": "y", "name": "", "grows": false}
 
 
 ## Turns `source` into a scene in `dest_dir`. Returns {"path": the .scn,
@@ -44,11 +45,48 @@ const DEFAULT_OPTIONS := {"scale": 1.0, "up": "y", "name": ""}
 static func convert_file(source: String, dest_dir: String, options := {}) -> Dictionary:
 	var opts := DEFAULT_OPTIONS.duplicate()
 	opts.merge(options, true)
+	var r := _open(source, opts)
+	if r.error != "":
+		return _fail(r.error)
+	return _save(r.node, str(opts.name) if str(opts.name) != "" else source.get_file().get_basename(), dest_dir, opts)
+
+
+## The same for a file that may hold several versions of one thing lying side
+## by side (five ferns, a bin both new and rusty): each becomes a model of its
+## own, standing where it grows. Returns {"models": [{"path", "version"}, ...],
+## "error"}; `version` is "" for the only or plain one, else "A", "B"... or "aged".
+static func convert_each(source: String, dest_dir: String, options := {}) -> Dictionary:
+	var opts := DEFAULT_OPTIONS.duplicate()
+	opts.merge(options, true)
+	var r := _open(source, opts)
+	if r.error != "":
+		return {"models": [], "error": r.error}
+	var base: String = str(opts.name) if str(opts.name) != "" else source.get_file().get_basename()
+	var out: Array = []
+	var each := versions(r.node)
+	if each.is_empty():
+		each = [["", r.node]]
+	else:
+		(r.node as Node).free()
+	var error := ""
+	for v in each:
+		if error != "":
+			(v[1] as Node).free()
+			continue
+		var word := str(v[0])
+		var saved := _save(v[1], base if word == "" else "%s_%s" % [base, word.to_lower()], dest_dir, opts)
+		error = saved.error
+		if error == "":
+			out.append({"path": saved.path, "version": word, "held": saved.held})
+	return {"models": out, "error": error}
+
+
+static func _open(source: String, opts: Dictionary) -> Dictionary:
 	var ext := source.get_extension().to_lower()
 	if not ext in EXTENSIONS:
-		return _fail("Oriel can bring in %s files." % EXTENSIONS_TEXT)
+		return _unread("Oriel can bring in %s files." % EXTENSIONS_TEXT)
 	if not FileAccess.file_exists(source):
-		return _fail("%s does not exist." % source)
+		return _unread("%s does not exist." % source)
 	var root: Node3D
 	var err := ""
 	match ext:
@@ -58,7 +96,7 @@ static func convert_file(source: String, dest_dir: String, options := {}) -> Dic
 			err = r.error
 		"fbx":
 			if not ClassDB.class_exists("FBXDocument"):
-				return _fail("This build of Oriel cannot read FBX files. Export the model as GLB instead.")
+				return _unread("This build of Oriel cannot read FBX files. Export the model as GLB instead.")
 			var r := _read_gltf(source, ClassDB.instantiate("FBXDocument"), ClassDB.instantiate("FBXState"))
 			root = r.node
 			err = r.error
@@ -69,7 +107,7 @@ static func convert_file(source: String, dest_dir: String, options := {}) -> Dic
 		"blend":
 			var glb := blend_to_glb(source)
 			if glb.error != "":
-				return _fail(glb.error)
+				return _unread(glb.error)
 			var r := _read_gltf(glb.path, GLTFDocument.new(), GLTFState.new())
 			root = r.node
 			err = r.error
@@ -79,25 +117,38 @@ static func convert_file(source: String, dest_dir: String, options := {}) -> Dic
 			# are stood up there (they do not say which way is up).
 			var glb := engine_to_glb(source, str(opts.up))
 			if glb.error != "":
-				return _fail(glb.error)
+				return _unread(glb.error)
 			var r := _read_gltf(glb.path, GLTFDocument.new(), GLTFState.new())
 			root = r.node
 			err = r.error
 			DirAccess.remove_absolute(glb.path)
 	if err != "" or root == null:
-		return _fail(err if err != "" else "%s could not be read." % source.get_file())
+		return _unread(err if err != "" else "%s could not be read." % source.get_file())
+	# A file of one thing that is itself sized or turned: in a node of its own,
+	# so that what is put in a scene has the size 1, and changing that is safe.
+	if not root.transform.is_equal_approx(Transform3D.IDENTITY):
+		var holder := Node3D.new()
+		holder.name = root.name
+		holder.add_child(root)
+		root = holder
 	# A file that says which way is up (IFC, USD, Collada, a .blend) or was
 	# stood up by the engine (STL, PLY) is not turned again.
 	var turned := opts.duplicate()
 	if ext in ENGINE_EXTENSIONS or ext == "blend":
 		turned["up"] = "y"
 	_apply_options(root, turned)
+	return {"node": root, "error": ""}
+
+
+# Saves a model that was read as the scene `base` in `dest_dir`, and lets it go.
+static func _save(root: Node3D, base: String, dest_dir: String, opts: Dictionary) -> Dictionary:
 	root.set_meta(OPTIONS_META, opts)
-	var base: String = str(opts.name) if str(opts.name) != "" else source.get_file().get_basename()
 	root.name = base.validate_node_name().to_pascal_case() if base.validate_node_name() != "" else "Model"
+	_cut_out_leaves(root, bool(opts.get("grows", false)))
 	_pack_textures(root)
 	# Heavy meshes get lighter versions of themselves for when they are small on the screen.
 	load("res://addons/genesis/core/gn_big.gd").add_lods(root)
+	var held: Array = _materials_of(root)
 	for n in root.find_children("*", "", true, false):
 		n.owner = root
 	var packed := PackedScene.new()
@@ -110,11 +161,238 @@ static func convert_file(source: String, dest_dir: String, options := {}) -> Dic
 	var save_err := ResourceSaver.save(packed, dest, ResourceSaver.FLAG_COMPRESS)
 	if save_err != OK:
 		return _fail("Could not write %s (error %d)." % [dest.get_file(), save_err])
-	return {"path": dest, "error": ""}
+	# "held": its materials, for whoever had this done on a thread of its own to let go on the program's (see gn_online.gd).
+	return {"path": dest, "error": "", "held": held}
+
+
+static func _materials_of(root: Node) -> Array:
+	var out := {}
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false) + ([root] if root is MeshInstance3D else []):
+		for i in mi.mesh.get_surface_count() if mi.mesh else 0:
+			for m in [mi.mesh.surface_get_material(i), mi.get_surface_override_material(i)]:
+				if m != null:
+					out[m] = true
+	return out.keys()
 
 
 static func _fail(text: String) -> Dictionary:
 	return {"path": "", "error": text}
+
+
+static func _unread(text: String) -> Dictionary:
+	return {"node": null, "error": text}
+
+
+## Words that tell another version of a thing from the plain one beside it.
+const WORN := ["rusted", "rusty", "rust", "aged", "damaged", "dirty", "graffiti"]
+## Parts of one thing, however their names end.
+const PARTS := "(?i)(door|drawer|panel|wheel|leg|hinge|handle|lid|shelf|part|piece|book|button|knob|blade|hand)s?[0-9_]*(_[a-z])?$"
+
+
+## The versions of one thing that a file shows side by side, each on a node of
+## its own with its foot (or where it is held) at the middle: [[word, Node3D],
+## ...], or [] when the file is one thing. Taken for versions only when every
+## top part's name ends the way they do ("..._a", "..._02", or the same names
+## again with "rusted" in them) and they stand apart. The parts are moved
+## out of `root` when there are any.
+static func versions(root: Node3D) -> Array:
+	var tops: Array = root.get_children().filter(func(n): return n is Node3D)
+	if tops.size() < 2 or tops.size() > 60:
+		return []
+	# The plain one and the worn one.
+	for word in WORN:
+		var worn := tops.filter(func(n): return ("_" + str(n.name).to_lower() + "_").contains("_%s_" % word))
+		if worn.is_empty() or worn.size() * 3 < tops.size() or worn.size() == tops.size():
+			continue
+		var plain := tops.filter(func(n): return not n in worn)
+		if _apart(_box_of(root, plain), _box_of(root, worn)):
+			return [["", _own_root(root, plain)], [word, _own_root(root, worn)]]
+	# One letter or number each.
+	var ending := RegEx.create_from_string("(?i)_([a-z]|[0-9]{2})(_LOD0)?$")
+	var part := RegEx.create_from_string(PARTS)
+	var spots := {}
+	for n: Node3D in tops:
+		var called := str(n.name).trim_suffix("_LOD0")
+		if ending.search(called) == null or part.search(called) != null:
+			return []
+		spots[Vector2i(roundi(n.position.x * 20.0), roundi(n.position.z * 20.0))] = true
+	# What stands on the same spot is one of them (a trunk and its leaves);
+	# where all are drawn from one spot, what overlaps is.
+	var piles: Array = []
+	for n: Node3D in tops:
+		var mine := [n]
+		var box := _box_of(root, mine)
+		for i in range(piles.size() - 1, -1, -1):
+			var near: Vector3 = (piles[i][0][0] as Node3D).position - n.position
+			var same := Vector2(near.x, near.z).length() < 0.05 if spots.size() > 1 else not _apart(piles[i][1], box)
+			if same:
+				mine.append_array(piles[i][0])
+				box = box.merge(piles[i][1])
+				piles.remove_at(i)
+		piles.append([mine, box])
+	if piles.size() < 2 or piles.size() > 12:
+		return []
+	for i in piles.size():
+		for j in i:
+			if not _apart(piles[i][1], piles[j][1], 0.4):
+				return []
+	piles.sort_custom(func(a, b): return _least_name(a[0]) < _least_name(b[0]))
+	var out: Array = []
+	for i in piles.size():
+		out.append([char(65 + i), _own_root(root, piles[i][0])])
+	return out
+
+
+static func _least_name(nodes: Array) -> String:
+	var names := nodes.map(func(n): return str(n.name))
+	names.sort()
+	return names[0]
+
+
+# The box round some of `root`'s children, in `root`'s own space.
+static func _box_of(root: Node3D, nodes: Array) -> AABB:
+	var box := AABB()
+	var first := true
+	for n: Node3D in nodes:
+		var parts: Array = n.find_children("*", "VisualInstance3D", true, false)
+		if n is VisualInstance3D:
+			parts.append(n)
+		for v: VisualInstance3D in parts:
+			var t := v.transform
+			var up: Node = v
+			while up != n:
+				up = up.get_parent()
+				t = (up as Node3D).transform * t
+			var b := t * v.get_aabb()
+			box = b if first else box.merge(b)
+			first = false
+	return box
+
+
+# Whether two things stand clear of each other on the ground (their edges may
+# reach over a little, as leaves do: `share` of the smaller one).
+static func _apart(a: AABB, b: AABB, share := 0.12) -> bool:
+	for axis in [0, 2]:
+		var over := minf(a.end[axis], b.end[axis]) - maxf(a.position[axis], b.position[axis])
+		if over < share * minf(a.size[axis], b.size[axis]):
+			return true
+	return false
+
+
+# A node of their own for some of `root`'s children, which stand at its middle.
+static func _own_root(root: Node3D, nodes: Array) -> Node3D:
+	var own := Node3D.new()
+	own.transform = root.transform
+	var box := _box_of(root, nodes)
+	# Where it was made to stand, when that is under it; else the middle of it.
+	var foot := (nodes[0] as Node3D).position
+	if nodes.size() > 1 and nodes.any(func(n): return Vector2(n.position.x, n.position.z).distance_to(Vector2(foot.x, foot.z)) > 0.02):
+		foot = box.get_center()
+	elif foot.x < box.position.x or foot.x > box.end.x or foot.z < box.position.z or foot.z > box.end.z:
+		foot = box.get_center()
+	for n: Node3D in nodes:
+		n.owner = null
+		root.remove_child(n)
+		own.add_child(n)
+		n.position -= Vector3(foot.x, 0.0, foot.z)
+	return own
+
+
+# Leaves and blades of grass are pictures cut out along their edge. Some files
+# call that "see-through", which is drawn without depth: leaves show through
+# each other and throw no shadow. A picture that is nearly all either there or
+# not there is cut out instead; glass is not such a picture.
+# Light comes through a leaf from behind: that is what makes a crown glow
+# against the sun rather than stand black before it.
+static func _cut_out_leaves(root: Node, grows: bool) -> void:
+	var done := {}
+	var shapes: Array = root.find_children("*", "MeshInstance3D", true, false)
+	if root is MeshInstance3D:
+		shapes.append(root)
+	for mi: MeshInstance3D in shapes:
+		if mi.mesh == null:
+			continue
+		for i in mi.mesh.get_surface_count():
+			var mat := mi.mesh.surface_get_material(i) as BaseMaterial3D
+			if mat == null or done.has(mat.get_instance_id()):
+				continue
+			done[mat.get_instance_id()] = true
+			if mat.transparency in [BaseMaterial3D.TRANSPARENCY_ALPHA, BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS] \
+					and mat.albedo_color.a > 0.99 and _is_cut_out(mat.albedo_texture):
+				mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+				mat.alpha_scissor_threshold = 0.5
+			if grows and mat.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR and not mat.backlight_enabled:
+				mat.backlight_enabled = true
+				mat.backlight = LEAF_LIGHT
+
+
+## How much light, and of what colour, comes through a leaf (its own colour is multiplied in).
+const LEAF_LIGHT := Color(0.45, 0.48, 0.28)
+
+
+# The smaller copies of a cut-out picture, kept as full as the picture itself.
+# Averaged down, thin leaves fade below the line where the cut is made, and a
+# tree seen from a distance would lose them: a bare tree in full summer.
+static func _keep_outline(img: Image) -> Image:
+	if img.get_format() != Image.FORMAT_RGBA8 or not img.has_mipmaps():
+		return img
+	var data := img.get_data()
+	var first := img.get_width() * img.get_height()
+	var there := 0
+	for i in range(3, first * 4, 4 * 7):      # (a sample of it is enough)
+		if data[i] >= 128:
+			there += 1
+	var share := float(there) / maxf(ceilf(first / 7.0), 1.0)
+	if share <= 0.0 or share >= 0.999:
+		return img
+	for level in range(1, img.get_mipmap_count() + 1):
+		var from := img.get_mipmap_offset(level)
+		var to := img.get_mipmap_offset(level + 1) if level < img.get_mipmap_count() else data.size()
+		var bins := PackedInt32Array()
+		bins.resize(256)
+		for i in range(from + 3, to, 4):
+			bins[data[i]] += 1
+		# The value that as many dots of this copy reach as reach the cut in the whole picture.
+		var want := share * (to - from) / 4.0
+		var sum := 0.0
+		var at := 255
+		while at > 1:
+			sum += bins[at]
+			if sum >= want:
+				break
+			at -= 1
+		if at >= 128:
+			continue
+		var more := 128.0 / at
+		var out := PackedByteArray()
+		out.resize(256)
+		for v in 256:
+			out[v] = mini(roundi(v * more), 255)
+		for i in range(from + 3, to, 4):
+			data[i] = out[data[i]]
+	return Image.create_from_data(img.get_width(), img.get_height(), true, Image.FORMAT_RGBA8, data)
+
+
+static func _is_cut_out(tex: Texture2D) -> bool:
+	var img := tex.get_image() if tex else null
+	if img == null or img.is_empty() or img.detect_alpha() == Image.ALPHA_NONE:
+		return false
+	img = img.duplicate()
+	if img.is_compressed():
+		img.decompress()
+	img.clear_mipmaps()
+	img.resize(mini(img.get_width(), 160), mini(img.get_height(), 160), Image.INTERPOLATE_NEAREST)
+	img.convert(Image.FORMAT_RGBA8)
+	var data := img.get_data()
+	var none := 0
+	var between := 0
+	var all := data.size() / 4
+	for i in range(3, data.size(), 4):
+		if data[i] < 26:
+			none += 1
+		elif data[i] < 230:
+			between += 1
+	return none > all * 0.05 and none < all * 0.98 and between < all * 0.15
 
 
 static func _read_gltf(source: String, doc: GLTFDocument, state: GLTFState) -> Dictionary:
@@ -124,11 +402,92 @@ static func _read_gltf(source: String, doc: GLTFDocument, state: GLTFState) -> D
 	var scene := doc.generate_scene(state)
 	if scene == null:
 		return {"node": null, "error": "%s has nothing in it to show." % source.get_file()}
+	_finish_materials(state)
 	if not scene is Node3D:
 		var holder := Node3D.new()
 		holder.add_child(scene)
 		scene = holder
 	return {"node": scene, "error": ""}
+
+
+# What the engine's glTF reader leaves out of a material: a clear coat, and
+# glass. Glass is said in two ways: "transmission", or "see-through" with a
+# photograph that has no see-through in it (a JPEG cannot), which would be a
+# black pane.
+static func _finish_materials(state: GLTFState) -> void:
+	var said: Variant = state.json.get("materials", []) if state.json is Dictionary else []
+	var made := state.get_materials()
+	if not said is Array:
+		return
+	for i in mini(said.size(), made.size()):
+		var mat := made[i] as BaseMaterial3D
+		if mat == null or not said[i] is Dictionary:
+			continue
+		var s: Dictionary = said[i]
+		var more: Dictionary = s.get("extensions", {}) if s.get("extensions") is Dictionary else {}
+		var pbr: Dictionary = s.get("pbrMetallicRoughness", {}) if s.get("pbrMetallicRoughness") is Dictionary else {}
+		var coat: Variant = more.get("KHR_materials_clearcoat", {})
+		if coat is Dictionary and float(coat.get("clearcoatFactor", 0.0)) > 0.0 and not mat.clearcoat_enabled:
+			mat.clearcoat_enabled = true
+			mat.clearcoat = clampf(float(coat.clearcoatFactor), 0.0, 1.0)
+			mat.clearcoat_roughness = clampf(float(coat.get("clearcoatRoughnessFactor", 0.0)), 0.0, 1.0)
+		var blend := str(s.get("alphaMode", "")) == "BLEND"
+		var called := str(s.get("name", "")).to_lower()
+		var named := called.contains("glass") or called.contains("lens")
+		var through: Variant = more.get("KHR_materials_transmission", {})
+		var glass: bool = through is Dictionary and float(through.get("transmissionFactor", 0.0)) >= 0.4 and not through.has("transmissionTexture") \
+			and (blend or named or float(pbr.get("metallicFactor", 1.0)) < 0.5)
+		if blend and not glass and mat.albedo_color.a > 0.95 and not _has_alpha(mat.albedo_texture):
+			glass = named
+			if not glass:
+				# Nothing in it is see-through: drawn as the solid thing it is.
+				mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+		if glass:
+			_make_glass(mat, pbr)
+
+
+static func _has_alpha(tex: Texture2D) -> bool:
+	var img := tex.get_image() if tex else null
+	return img != null and not img.is_empty() and img.detect_alpha() != Image.ALPHA_NONE
+
+
+# Clear glass is nearly all see-through; the darker its colour, the less.
+static func _make_glass(mat: BaseMaterial3D, pbr: Dictionary) -> void:
+	var tint := mat.albedo_color
+	var picture := _average(mat.albedo_texture)
+	if picture.a > 0.0:
+		tint = Color(tint.r * picture.r, tint.g * picture.g, tint.b * picture.b)
+	if tint.get_luminance() < 0.02:
+		tint = Color.WHITE
+	tint.a = clampf(1.0 - tint.v * 0.9, 0.1, 0.7)
+	var rough := float(pbr.get("roughnessFactor", 1.0))
+	if mat.roughness_texture:
+		rough *= _average(mat.roughness_texture).g
+	mat.albedo_texture = null
+	mat.albedo_color = tint
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.metallic = 0.0
+	mat.metallic_texture = null
+	mat.roughness = clampf(rough, 0.02, 0.6)
+	mat.roughness_texture = null
+
+
+# The colour a picture is on the whole, or Color(0, 0, 0, 0) without one.
+static func _average(tex: Texture2D) -> Color:
+	var img := tex.get_image() if tex else null
+	if img == null or img.is_empty():
+		return Color(0, 0, 0, 0)
+	img = img.duplicate()
+	if img.is_compressed():
+		img.decompress()
+	img.clear_mipmaps()
+	img.resize(8, 8, Image.INTERPOLATE_LANCZOS)
+	var sum := Color(0, 0, 0, 0)
+	for y in 8:
+		for x in 8:
+			sum += img.get_pixel(x, y)
+	sum /= 64.0
+	return Color(sum.r, sum.g, sum.b, 1.0)
 
 
 static func _apply_options(root: Node3D, opts: Dictionary) -> void:
@@ -160,12 +519,19 @@ static func _pack_textures(root: Node) -> void:
 		for i in mesh.get_surface_count():
 			var mat := mesh.surface_get_material(i)
 			if mat is BaseMaterial3D:
+				# (A material worn by many parts is packed once: packing what
+				# was packed already would lose a little more each time.)
+				if done.has(mat.get_instance_id()):
+					continue
+				done[mat.get_instance_id()] = mat
 				for p in ["albedo_texture", "normal_texture", "roughness_texture", "metallic_texture", "emission_texture", "ao_texture"]:
 					var tex: Variant = mat.get(p)
 					if tex is Texture2D and tex.resource_path == "":
 						var key: int = tex.get_instance_id()
 						if not done.has(key):
-							done[key] = _inline(tex, p == "normal_texture")
+							var small := _inline(tex, p == "normal_texture", p == "albedo_texture" and mat.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR)
+							done[key] = small
+							done[small.get_instance_id()] = small
 						mat.set(p, done[key])
 
 
@@ -173,7 +539,7 @@ static func _pack_textures(root: Node) -> void:
 const SWATCH_PIXELS := 16384
 
 
-static func _inline(tex: Texture2D, normal_map := false) -> Texture2D:
+static func _inline(tex: Texture2D, normal_map := false, cut_out := false) -> Texture2D:
 	var img := tex.get_image()
 	if img == null or img.is_empty():
 		return tex
@@ -184,6 +550,10 @@ static func _inline(tex: Texture2D, normal_map := false) -> Texture2D:
 		img.resize(roundi(img.get_width() * s), roundi(img.get_height() * s), Image.INTERPOLATE_LANCZOS)
 	if not img.has_mipmaps():
 		img.generate_mipmaps()
+	if cut_out:
+		img = img.duplicate()
+		img.convert(Image.FORMAT_RGBA8)
+		img = _keep_outline(img)
 	var packed := PortableCompressedTexture2D.new()
 	# (Outside the editor the WebP is let go once the picture is on the
 	# graphics card, and the scene would be saved without it: it is kept.)

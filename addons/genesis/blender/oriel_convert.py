@@ -2,7 +2,7 @@
 
     python oriel_convert.py -- params.json        (or blender -b --python ... -- params.json)
 
-params: {"mode": "hdr" | "material" | "model", "input": file, "output": file or folder, "result": result.json}
+params: {"mode": "hdr" | "material" | "model" | "tree", "input": file, "output": file or folder, "result": result.json}
   hdr       an EXR sky (BlendKit's) written as a Radiance .hdr, which Oriel reads
   material  a material .blend (BlendKit's): its colour, normal, roughness and
             occlusion pictures written as PNG files, or its flat colour, so
@@ -12,6 +12,9 @@ params: {"mode": "hdr" | "material" | "model", "input": file, "output": file or 
             (buildings from Revit, Archicad...) through IfcOpenShell; Collada,
             3DS and the other formats Assimp knows through Assimp. "up": "y"
             or "z" says which way is up in a file that does not say (PLY, STL)
+  tree      a photographed tree of a million triangles and more (.gltf) made
+            light enough to stand in a scene by the dozen, written as a .glb
+            of about "triangles" triangles
 The result (paths, or an "error") is written to params["result"].
 Part of Oriel, MIT licence.
 """
@@ -390,11 +393,169 @@ def model(src, dest, up="y"):
     done(**info)
 
 
+def _pieces(n, a, b):
+    """Which connected piece each of n points belongs to, from pairs a-b."""
+    import numpy as np
+    label = np.arange(n)
+    while True:
+        low = np.minimum(label[a], label[b])
+        new = label.copy()
+        np.minimum.at(new, a, low)
+        np.minimum.at(new, b, low)
+        new = new[new]
+        if np.array_equal(new, label):
+            return np.unique(label, return_inverse=True)[1]
+        label = new
+
+
+def _tree_part(name):
+    m = name.lower()
+    return "leaves" if "leaves" in m or "leaf" in m else "twigs" if "branch" in m or "twig" in m else "trunk"
+
+
+def _thin_parts(src, keep, seed=7):
+    """The file again, beside it: each part (trunk, twigs, leaves) a thing of
+    its own, and of the leaves only some, picked at random but always the same
+    ones, grown to cover as much as all did. Done on the file's own tables,
+    because a tree of four million triangles opened whole takes 6 GB."""
+    import numpy as np
+    kinds = {5121: np.uint8, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
+    wide = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
+    g = json.load(open(src, encoding="utf-8"))
+    here = os.path.dirname(src)
+    from urllib.parse import unquote
+    raw = [np.memmap(os.path.join(here, unquote(b["uri"])), dtype=np.uint8, mode="r") for b in g["buffers"]]
+
+    def read(i):
+        ac = g["accessors"][i]
+        view = g["bufferViews"][ac["bufferView"]]
+        t, n = np.dtype(kinds[ac["componentType"]]), wide[ac["type"]]
+        at = view.get("byteOffset", 0) + ac.get("byteOffset", 0)
+        step = view.get("byteStride", 0) or t.itemsize * n
+        if step == t.itemsize * n:
+            return np.frombuffer(raw[view["buffer"]], t, ac["count"] * n, at).reshape(-1, n)
+        rows = np.lib.stride_tricks.as_strided(raw[view["buffer"]][at:], (ac["count"], t.itemsize * n), (step, 1))
+        return np.ascontiguousarray(rows).view(t).reshape(-1, n)
+
+    out = {k: v for k, v in g.items() if k not in ("buffers", "bufferViews", "accessors", "meshes", "nodes", "scenes", "animations", "skins")}
+    out.update({"bufferViews": [], "accessors": [], "meshes": [], "nodes": [], "scenes": [{"nodes": []}], "scene": 0})
+    dest = src[:-5] + "_parts"
+    size = 0
+    with open(dest + ".bin", "wb") as f:
+        def write(arr, kind, target, **more):
+            nonlocal size
+            arr = np.ascontiguousarray(arr)
+            out["bufferViews"].append({"buffer": 0, "byteOffset": size, "byteLength": arr.nbytes, "target": target})
+            out["accessors"].append(dict(bufferView=len(out["bufferViews"]) - 1, componentType=5126 if arr.dtype == np.float32 else 5125,
+                                         count=len(arr) if kind != "SCALAR" else arr.size, type=kind, **more))
+            f.write(arr.tobytes())
+            size += arr.nbytes
+            pad = -size % 4
+            f.write(b"\0" * pad)
+            size += pad
+            return len(out["accessors"]) - 1
+        for node in g["nodes"]:
+            if "mesh" not in node:
+                continue
+            for k, p in enumerate(g["meshes"][node["mesh"]]["primitives"]):
+                pos = read(p["attributes"]["POSITION"]).astype(np.float32)
+                tri = (read(p["indices"]) if "indices" in p else np.arange(len(pos))).reshape(-1, 3).astype(np.int64)
+                part = _tree_part(g["materials"][p["material"]]["name"] if "material" in p else "")
+                if part == "leaves":
+                    same = np.unique((pos * 2e4).round().astype(np.int32), axis=0, return_inverse=True)[1].ravel()
+                    t = same[tri]
+                    lab = _pieces(int(same.max()) + 1, np.concatenate([t[:, 0], t[:, 1]]), np.concatenate([t[:, 1], t[:, 2]]))[same]
+                    n = int(lab.max()) + 1
+                    stay = np.random.default_rng(seed).random(n) < keep
+                    count = np.maximum(np.bincount(lab, minlength=n), 1)
+                    mid = np.stack([np.bincount(lab, pos[:, i], n) / count for i in range(3)], 1).astype(np.float32)
+                    pos = mid[lab] + (pos - mid[lab]) * np.float32((1.0 / keep) ** 0.5 * 0.93)
+                    tri = tri[stay[lab[tri[:, 0]]]]
+                used, again = np.unique(tri, return_inverse=True)
+                at = {}
+                for name, acc in p["attributes"].items():
+                    if name == "POSITION":
+                        v = pos[used]
+                        at[name] = write(v, "VEC3", 34962, min=[float(x) for x in v.min(0)], max=[float(x) for x in v.max(0)])
+                    elif name.startswith("TEXCOORD_"):
+                        v = read(acc)[used]
+                        v = v.astype(np.float32) / (np.iinfo(v.dtype).max if v.dtype != np.float32 else 1)
+                        at[name] = write(v.astype(np.float32), "VEC2", 34962)
+                prim = {"attributes": at, "indices": write(again.reshape(-1).astype(np.uint32), "SCALAR", 34963)}
+                if "material" in p:
+                    prim["material"] = p["material"]
+                out["meshes"].append({"name": "part%d" % k, "primitives": [prim]})
+                it = {x: node[x] for x in ("translation", "rotation", "scale", "matrix") if x in node}
+                it.update({"name": "%s|%s|%d" % (node.get("name", "Tree"), part, k), "mesh": len(out["meshes"]) - 1})
+                out["scenes"][0]["nodes"].append(len(out["nodes"]))
+                out["nodes"].append(it)
+    out["buffers"] = [{"uri": os.path.basename(dest) + ".bin", "byteLength": size}]
+    json.dump(out, open(dest + ".gltf", "w", encoding="utf-8"))
+    return dest + ".gltf"
+
+
+def _count(o):
+    return sum(len(p.vertices) - 2 for p in o.data.polygons)
+
+
+def tree(src, dest, want):
+    """Seen from where people stand, two leaves in five, a little larger and of
+    fewer triangles each, look like all of them. The trunk stays nearly whole."""
+    parts_file = _thin_parts(src, 0.4)
+    try:
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        bpy.ops.import_scene.gltf(filepath=parts_file)
+    finally:
+        for f in (parts_file, parts_file[:-5] + ".bin"):
+            os.remove(f)
+    trees = {}
+    for o in [o for o in bpy.context.scene.objects if o.type == "MESH"]:
+        trees.setdefault(o.name.split("|")[0], []).append(o)
+    if not trees:
+        raise RuntimeError("there is no tree in it")
+    before = after = 0
+    # (A file may hold several trees side by side: each on its own.)
+    for name, parts in trees.items():
+        kind = {o: o.name.split("|")[1] for o in parts}
+        have = {o: _count(o) for o in parts}
+        before += sum(have.values())
+        trunk = sum(v for o, v in have.items() if kind[o] == "trunk")
+        trunk_to = min(trunk, max(12000, int(want * 0.1)))
+        rest = max(sum(v for o, v in have.items() if kind[o] != "trunk"), 1)
+        share = {"trunk": trunk_to / max(trunk, 1), "leaves": (want - trunk_to) / rest * 1.12, "twigs": (want - trunk_to) / rest * 0.85}
+        for o in parts:
+            bpy.ops.object.select_all(action="DESELECT")
+            o.select_set(True)
+            bpy.context.view_layer.objects.active = o
+            bpy.ops.object.mode_set(mode="EDIT")
+            bpy.ops.mesh.select_all(action="SELECT")
+            bpy.ops.mesh.remove_doubles(threshold=0.00005)
+            bpy.ops.object.mode_set(mode="OBJECT")
+            if share[kind[o]] < 0.98:
+                m = o.modifiers.new("fewer", "DECIMATE")
+                m.ratio = share[kind[o]]
+                bpy.ops.object.modifier_apply(modifier=m.name)
+            o.data.polygons.foreach_set("use_smooth", [True] * len(o.data.polygons))
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in parts:
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = parts[0]
+        if len(parts) > 1:
+            bpy.ops.object.join()
+        parts[0].name = name
+        after += _count(parts[0])
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    bpy.ops.export_scene.gltf(filepath=dest, export_format="GLB", export_vertex_color="NONE", export_tangents=False)
+    done(error="", output=dest, before=before, after=after)
+
+
 try:
     if P["mode"] == "hdr":
         to_hdr(P["input"], P["output"])
     elif P["mode"] == "material":
         material(P["input"], P["output"])
+    elif P["mode"] == "tree":
+        tree(P["input"], P["output"], int(P.get("triangles", 300000)))
     elif P["mode"] == "model":
         model(P["input"], P["output"], str(P.get("up", "y")))
     else:

@@ -1017,6 +1017,8 @@ def fix_materials():
                                             s.default_value = (1, 1, 1, 1)
             if spec.get("unshaded"):
                 _emission_only(mat, float(spec.get("emission_strength", 1.0)))
+            if spec.get("through") and bsdf is not None:
+                _through(mat, bsdf, spec["through"])
             if spec.get("subsurface") and bsdf is not None:
                 _subsurface(bsdf, spec["subsurface"])
             if spec.get("solid_glass") and bsdf is not None:
@@ -1047,6 +1049,48 @@ def _subsurface(bsdf, spec):
         bsdf.subsurface_method = "RANDOM_WALK"
     except Exception:
         pass
+
+
+def _through(mat, bsdf, light):
+    """Light that comes through a thin thing from behind: a leaf, a curtain.
+    Part of the surface becomes one that passes light on, in the surface's own
+    colour, a little warmer, and with the same outline."""
+    nt = mat.node_tree
+    end = next((l for l in nt.links if l.from_node == bsdf and l.to_node.bl_idname in ("ShaderNodeOutputMaterial", "ShaderNodeMixShader")), None)
+    if end is None:
+        return
+    after = end.to_socket
+    back = nt.nodes.new("ShaderNodeBsdfTranslucent")
+    colour = sock(bsdf, "Base Color")
+    warm = nt.nodes.new("ShaderNodeMixRGB")
+    warm.blend_type = "MULTIPLY"
+    warm.inputs[0].default_value = 1.0
+    top = max(max(light), 1e-3)
+    warm.inputs[2].default_value = (1.5 * light[0] / top, 1.5 * light[1] / top, 1.5 * light[2] / top, 1.0)
+    if colour.is_linked:
+        nt.links.new(colour.links[0].from_socket, warm.inputs[1])
+    else:
+        warm.inputs[1].default_value = colour.default_value
+    nt.links.new(warm.outputs[0], back.inputs["Color"])
+    bump = sock(bsdf, "Normal")
+    if bump is not None and bump.is_linked:
+        nt.links.new(bump.links[0].from_socket, back.inputs["Normal"])
+    passed = back.outputs[0]
+    line = sock(bsdf, "Alpha")
+    if line is not None and (line.is_linked or line.default_value < 0.999):
+        cut = nt.nodes.new("ShaderNodeMixShader")
+        if line.is_linked:
+            nt.links.new(line.links[0].from_socket, cut.inputs[0])
+        else:
+            cut.inputs[0].default_value = line.default_value
+        nt.links.new(nt.nodes.new("ShaderNodeBsdfTransparent").outputs[0], cut.inputs[1])
+        nt.links.new(passed, cut.inputs[2])
+        passed = cut.outputs[0]
+    both = nt.nodes.new("ShaderNodeMixShader")
+    both.inputs[0].default_value = max(0.0, min(0.6, (light[0] + light[1] + light[2]) / 3.0))
+    nt.links.new(bsdf.outputs[0], both.inputs[1])
+    nt.links.new(passed, both.inputs[2])
+    nt.links.new(both.outputs[0], after)
 
 
 _SOLID_GLASS = set()

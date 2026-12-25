@@ -10,9 +10,15 @@
 
 Choose where from and what, search (or leave the search empty to see the most popular), pick one, choose a size (1k, 2k, 4k) and **Download to my library**. Then:
 
-- a **model** is under *Objects*, kind *Your own*, in its category, ready to place;
+- a **model** is under *Objects*, kind *Your own*, in its category, ready to place. The search there also knows what a thing is called: "couch" finds the sofas;
 - a **material** is among the materials in the tray, projected in world space at its real size;
 - a **sky** is in the list of skies under *Light*.
+
+What Oriel does with a model on the way in:
+
+- a file with **several versions of one thing** side by side (five ferns, a bin both new and rusty) becomes as many models, each standing where you put it. Plants that came together are painted together, mixed, as they grow;
+- **a tree of a million triangles and more** is made light by the built-in engine: two leaves in five, a little larger, with fewer triangles each. From where people stand it looks the same, and a scene can have dozens of them;
+- **glass** is made real glass, also where the file only names it so, and leaves are cut out along their edge, so they throw shadows.
 
 Each one carries its licence record (source, author, licence, attribution if needed) beside it, as every asset in Oriel does.
 
@@ -24,22 +30,19 @@ Models come as glTF files BlendKit makes for Godot. Materials and skies come as 
 
 ## The whole library in one click
 
-*The whole library in one click…* (also *Tools > Asset Library…*) gets the most useful free assets in one go, or all there are: skies for every time of day, the materials buildings and sites are made of, and furniture, plants and props. It takes the favourites listed in `addons/genesis/data/starter_pack.json` first, then each source's most downloaded in the useful categories.
+*The whole library in one click…* (also *Tools > Asset Library…*) gets a library that was **chosen by hand**, or all there is: skies for every time of day, the materials buildings and sites are made of, furniture, lamps, plants, trees and the small things that make a room look lived in. The list is `addons/genesis/data/starter_pack.json`; each size has what the smaller ones have, and more.
 
-| Size | About | Skies | Materials | Models |
-|---|---|---|---|---|
-| A taste | 150 MB | 6 | 12 | 6 |
-| Standard | 700 MB | 16 | 41 | 20 |
-| Large | 2.5 GB | 32 (4k) | 88 | 50 |
-| Everything | 20 GB or more | every one, 2k | every one, 1k | every one, 1k |
+@TABLE@
 
-It is fetched while you work, four things at a time; the bar along the bottom says how far it is. *Pause* stops it, and it carries on from there, another day too. The counts are what the sources have; the sizes are estimates. *Everything* also takes room for what Oriel makes of the downloads: allow about twice as much.
+A thing longer than 60 cm comes with 2k pictures, a smaller one with 1k, which is as fine on it.
 
-With BlendKit connected and logged in, the standard and large packs also get BlendKit's best free models (sofas, chairs, tables, beds, desks, kitchens, plants, trees, lamps, cars) and materials.
+It is fetched while you work, four things at a time; the bar along the bottom says how far it is. *Pause* stops it, and it carries on from there, another day too. *Everything* is whatever the sources have by then.
+
+With BlendKit connected and logged in, the standard and large sizes also get BlendKit's best free models (sofas, chairs, tables, beds, desks, kitchens, plants, trees, lamps, cars) and materials: modern sofas, beds and kitchens are what Poly Haven has least of.
 
 ### From a terminal
 
-The same pack, without opening Oriel (for a computer that is left to download overnight, or a slow line):
+The same library, without opening Oriel (for a computer that is left to download overnight, or a slow line):
 
 ```bash
 oriel --get-assets --size standard                               # the .deb; or ./Oriel-1.0.0-rc7-x86_64.AppImage --get-assets …
@@ -48,7 +51,22 @@ oriel --get-assets --list                                        # what it would
 oriel --get-assets --only skies --size large
 ```
 
-`--get-assets` runs `oriel_assets.py` with Oriel's own Python, so nothing needs installing. From the source, it is `python3 tools/oriel_assets.py` (Python 3.8 or newer, standard library only, Linux, Windows or macOS). Oriel adds what the script downloaded to the library the next time *Get more* is opened. BlendKit's assets need its Client and a login, so they come through that page. On Windows: `& "$env:LOCALAPPDATA\Programs\Oriel\engine\python\python.exe" "$env:LOCALAPPDATA\Programs\Oriel\tools\oriel_assets.py" --size standard`.
+`--get-assets` runs `oriel_assets.py` with Oriel's own Python, so nothing needs installing. From the source, it is `python3 tools/oriel_assets.py` (Python 3.8 or newer, standard library only, Linux, Windows or macOS). Oriel adds what the script downloaded to the library the next time it starts. BlendKit's assets need its Client and a login, so they come through that page. On Windows: `& "$env:LOCALAPPDATA\Programs\Oriel\engine\python\python.exe" "$env:LOCALAPPDATA\Programs\Oriel\tools\oriel_assets.py" --size standard`.
+
+## Packs: a library in one file
+
+For computers without internet, for colleagues, or to offer for download: *Tools > Asset Library… > Save as a pack…* writes your library as a single `.zip`, and *Add a pack…* brings one in, in the background, on Linux or Windows.
+
+- What the library has already is left as it is, and what came in a pack is not fetched again later.
+- Only what may be passed on goes into a pack: what is CC0, under a Creative Commons licence that allows it, or your own work. BlendKit's models stay out.
+- A pack holds the library's own folders, so it may as well be unpacked into the library folder by hand; Oriel takes it up when it starts next:
+
+```bash
+unzip -n Oriel-Assets-Interior.zip -d ~/.local/share/Oriel/library                         # Linux
+tar -xf Oriel-Assets-Interior.zip -C "$env:APPDATA\Oriel\library"                          # Windows (PowerShell; make the folder first)
+```
+
+- From a pack comes only what a library is made of: a model with a program inside it, or a file for another folder, is left out.
 
 ## Your downloads are safe
 
@@ -57,6 +75,6 @@ oriel --get-assets --only skies --size large
 - **Server limits are waited out.** When a server says "too many requests" (HTTP 429) or "busy" (503), Oriel waits as long as it asks, says so, and carries on; a source that cannot be reached at all is left for the next run instead of holding everything up.
 - **Nothing is downloaded twice.** What is already here and checks out is kept.
 - **A record of everything**: `library/online/manifest.json` lists every asset with its source, licence, author, files and state (complete, or unfinished and why). It is written to a new file and then moved into place, with the previous one kept as `manifest.json.bak`, so a crash or a full disk never leaves it broken.
-- The originals are kept under `library/online/<source>/`, beside what Oriel made of them.
+- **The disk is kept free**: once Oriel has made a material or a model of what it fetched, the originals are let go. (The skies are used as they are.)
 
 The library is `~/.local/share/Oriel/library/` (Windows: `%APPDATA%\Oriel\library`). *Tools > Asset Library…* can keep it on another disk, and opens its folder. To move it to another computer, copy the folder.

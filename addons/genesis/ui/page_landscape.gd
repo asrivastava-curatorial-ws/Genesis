@@ -132,7 +132,7 @@ func _fill_plants() -> void:
 	_filled_with = what
 	_plants.clear()
 	for a in _assets:
-		_plants.add_item(a.label())
+		_plants.add_item(_plant_name(a))
 	var list := _assets.duplicate()
 	for i in list.size():
 		var icon: Texture2D = await PageAssets.thumbnail(list[i].path)
@@ -157,10 +157,18 @@ func stop_painting() -> void:
 
 func refresh() -> void:
 	var keep := _asset.get_item_text(_asset.selected) if _asset.selected >= 0 else ""
-	_assets = GnAssets.scan().assets.filter(func(a): return a.category in PAINTABLE)
+	# The kinds of one plant are painted together, as they grow: one entry for them.
+	_kinds.clear()
+	_assets = GnAssets.scan().assets.filter(func(a):
+		if not a.category in PAINTABLE:
+			return false
+		var family := GnAssets.family(a.path, a.license) if a.user else ""
+		if family != "":
+			_kinds[family] = int(_kinds.get(family, 0)) + 1
+		return family == "" or _kinds[family] == 1)
 	_asset.clear()
 	for a in _assets:
-		_asset.add_item("%s (%s%s)" % [a.label(), a.category, ", yours" if a.user else ""])
+		_asset.add_item("%s (%s%s)" % [_plant_name(a), a.category, ", yours" if a.user else ""])
 	GnUi.select_text(_asset, keep)
 	if _asset.selected < 0 and _asset.item_count > 0:
 		_asset.select(0)
@@ -250,11 +258,21 @@ func _add_water(kind: String) -> void:
 	GnScene.select(w)
 
 
+var _kinds := {}           # how many kinds there are of a plant, by its family
+
+
+func _plant_name(a) -> String:
+	var n := int(_kinds.get(GnAssets.family(a.path, a.license), 0)) if a.user else 0
+	return "%s, %d kinds" % [a.label().left(-2), n] if n > 1 else a.label()
+
+
 func _choose() -> void:
 	if _asset.selected < 0 or _asset.selected >= _assets.size():
 		return
 	var a = _assets[_asset.selected]
 	# One of the user's own plants: painted from the project's copy of it.
+	for kind in GnAssets.siblings(a.path):
+		GnAssets.for_project(kind)
 	brush.asset_path = GnAssets.for_project(a.path)
 	brush.density = GnBrush.default_density(a.category)
 	_sync_from_brush()

@@ -264,6 +264,16 @@ static func status_line(st: Dictionary, label := "") -> String:
 	return " · ".join(parts)
 
 
+static var _converting := {}
+
+
+## Stops the conversions that are going on (the program is closing).
+static func stop_converting() -> void:
+	for pid in _converting:
+		OS.kill(pid)
+	_converting.clear()
+
+
 ## A conversion by the built-in engine (see oriel_convert.py): an EXR sky to
 ## .hdr, or a Blender material to pictures. Returns the result dictionary,
 ## with "error" set when it failed.
@@ -286,7 +296,9 @@ static func convert(host: Node, params: Dictionary) -> Dictionary:
 	var pid := OS.create_process(eng.path, args)
 	if pid <= 0:
 		return {"error": "The engine would not start."}
+	_converting[pid] = true
 	while OS.is_process_running(pid):
 		await host.get_tree().create_timer(0.3).timeout
+	_converting.erase(pid)
 	var d = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join("result.json"))) if FileAccess.file_exists(dir.path_join("result.json")) else null
 	return d if d is Dictionary else {"error": "The conversion stopped without a result."}

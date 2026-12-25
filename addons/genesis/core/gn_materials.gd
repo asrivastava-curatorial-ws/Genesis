@@ -72,8 +72,35 @@ static func surfaces(node: Node) -> Array[Surface]:
 
 # Puts a copy of the preset on the surface. A copy, so adjusting it later
 # changes this surface and not the preset library.
+## The preset to put in the open project: a bundled one as it is; one of the
+## user's own library copied, with its pictures and licence, into the project's
+## assets/library/materials/, so the project opens on another computer.
+static func for_project(preset_path: String) -> String:
+	var mine := GnHost.user_library_dir()
+	if mine == "" or not preset_path.begins_with(mine + "/"):
+		return preset_path
+	var from := preset_path.get_basename()
+	var dir := GnPaths.at("res://assets").path_join("library/materials")
+	var to := dir.path_join(from.get_file())
+	if FileAccess.file_exists(to + ".tres"):
+		return to + ".tres"
+	DirAccess.make_dir_recursive_absolute(to)
+	if DirAccess.dir_exists_absolute(from):
+		for f in DirAccess.get_files_at(from):
+			DirAccess.copy_absolute(from.path_join(f), to.path_join(f))
+	if FileAccess.file_exists(from + ".license.json"):
+		DirAccess.copy_absolute(from + ".license.json", to + ".license.json")
+	# (Presets made before 1.0.0-rc7 name their pictures by where they lay.)
+	var f := FileAccess.open(to + ".tres", FileAccess.WRITE)
+	if f == null:
+		return preset_path
+	f.store_string(FileAccess.get_file_as_string(preset_path).replace("path=\"%s/" % preset_path.get_base_dir(), "path=\""))
+	f.close()
+	return to + ".tres"
+
+
 static func apply_preset(s: Surface, preset_path: String) -> void:
-	var preset := load(preset_path) as Material
+	var preset := load(for_project(preset_path)) as Material
 	if preset == null:
 		return
 	var copy := preset.duplicate()

@@ -738,6 +738,8 @@ func _quit_now() -> void:
 	_keep_picture()
 	_save_window()
 	App.settings.save()
+	if App.library:
+		await App.library.put_by()
 	get_tree().quit()
 
 
@@ -932,3 +934,7 @@ func _command_line() -> void:
 		var failures: int = await Smoke.run(self)
 		print("GENESIS_SMOKE RESULT %s" % ("PASS" if failures == 0 else "FAIL"))
 		get_tree().quit(failures)
+		return
+	# (Somebody is sitting at it.)
+	if DisplayServer.get_name() != "headless":
+		App.library.look_after()
