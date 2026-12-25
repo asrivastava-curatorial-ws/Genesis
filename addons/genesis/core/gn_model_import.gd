@@ -36,8 +36,9 @@ const ENGINE_EXTENSIONS := ["ifc", "usd", "usda", "usdc", "usdz", "dae", "3ds", 
 ## The formats for a message, the common ones first.
 const EXTENSIONS_TEXT := "GLB, glTF, FBX, OBJ, IFC, USD, Collada (DAE), 3DS, STL, PLY, Alembic or .blend"
 const OPTIONS_META := &"gn_import_options"
-## `grows`: it is a plant, whose leaves let light through.
-const DEFAULT_OPTIONS := {"scale": 1.0, "up": "y", "name": "", "grows": false}
+## `grows`: it is a plant, whose leaves let light through. `longest`: how long
+## its longest side is, in metres, where its source says so (0: it does not).
+const DEFAULT_OPTIONS := {"scale": 1.0, "up": "y", "name": "", "grows": false, "longest": 0.0}
 
 
 ## Turns `source` into a scene in `dest_dir`. Returns {"path": the .scn,
@@ -124,6 +125,16 @@ static func _open(source: String, opts: Dictionary) -> Dictionary:
 			DirAccess.remove_absolute(glb.path)
 	if err != "" or root == null:
 		return _unread(err if err != "" else "%s could not be read." % source.get_file())
+	# Some files are ten or a hundred times too large or small (made in
+	# another unit): put right when the source says how large the thing is.
+	var said := float(opts.get("longest", 0.0))
+	if said > 0.0:
+		var is_so := _box_of_all(root).get_longest_axis_size()
+		if is_so > 0.0 and (said / is_so > 5.0 or said / is_so < 0.2):
+			var by := Transform3D(Basis.from_scale(Vector3.ONE * (said / is_so)), Vector3.ZERO)
+			for part: Node in ([root] if root is VisualInstance3D else root.get_children()):
+				if part is Node3D:
+					part.transform = by * part.transform
 	# A file of one thing that is itself sized or turned: in a node of its own,
 	# so that what is put in a scene has the size 1, and changing that is safe.
 	if not root.transform.is_equal_approx(Transform3D.IDENTITY):
@@ -266,6 +277,15 @@ static func _box_of(root: Node3D, nodes: Array) -> AABB:
 			var b := t * v.get_aabb()
 			box = b if first else box.merge(b)
 			first = false
+	return box
+
+
+static func _box_of_all(root: Node3D) -> AABB:
+	var holder := Node3D.new()
+	holder.add_child(root)
+	var box := _box_of(holder, [root])
+	holder.remove_child(root)
+	holder.free()
 	return box
 
 

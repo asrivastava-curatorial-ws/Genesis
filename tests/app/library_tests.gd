@@ -23,6 +23,7 @@ const GnAssets := preload("res://addons/genesis/core/gn_assets.gd")
 const GnDownload := preload("res://addons/genesis/core/gn_download.gd")
 const GnPaths := preload("res://addons/genesis/core/gn_paths.gd")
 const GnPack := preload("res://addons/genesis/core/gn_pack.gd")
+const GnModelImport := preload("res://addons/genesis/core/gn_model_import.gd")
 const GnBlender := preload("res://addons/genesis/core/gn_blender.gd")
 const GnBig := preload("res://addons/genesis/core/gn_big.gd")
 
@@ -279,6 +280,12 @@ func _models(service: Node) -> void:
 	var bins := _write({"bin": _leaf(Vector3(1, 0.5, 0), 1.0), "bin_lid": _leaf(Vector3(1.2, 1, 0), 0.8), "bin_rust": _leaf(Vector3(-1, 0.5, 0), 1.0), "bin_rust_lid": _leaf(Vector3(-0.9, 1, 0), 0.8)}, "bin.gltf")
 	r = GnAssets.add_to_user_library(bins, "props", "Bin", licence, {"each": true})
 	check(r.paths.size() == 2 and str(GnAssets.info(r.paths[1]).label) == "Bin, rusted", "a new bin and a rusty one are two (%s)" % [r.get("paths", r.error)])
+	var shelf := _write({"shelf": _leaf(Vector3(0, 10, 0), 20.0)}, "shelf.gltf")
+	r = GnAssets.add_to_user_library(shelf, "furniture", "Shelf", licence, {"each": true, "longest": 2.0})
+	var sh: Node3D = (load(r.path) as PackedScene).instantiate()
+	var size := GnModelImport._box_of_all(sh).size
+	check(sh.scale.is_equal_approx(Vector3.ONE) and absf(size.y - 2.0) < 0.01, "a shelf of 20 m that is said to be 2 m high is (%s)" % size)
+	sh.free()
 	# Glass, as files say it.
 	var pane := _write({"pane": _leaf(Vector3.ZERO, 1.0, Color(0.9, 1.0, 0.95))}, "pane.gltf")
 	var j: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(pane))

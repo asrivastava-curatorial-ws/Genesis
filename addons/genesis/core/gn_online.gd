@@ -570,19 +570,19 @@ static func _add_model(file: String, cat: String, item: Dictionary, host: Node, 
 	var cut: Dictionary = await _aside(_cut_out.bind(file, outlines))
 	file = cut.file
 	var light := ""
+	var longest := 0.0
+	for d in item.get("dimensions", []) if item.get("dimensions") is Array else []:
+		longest = maxf(longest, float(d) / 1000.0)
 	if cat in ["trees", "plants"] and _triangles_in(file) > HEAVY:
 		if progress.is_valid():
 			progress.call(0, 0, "Making %s light enough to use often" % item.name)
-		var tall := 0.0
-		for d in item.get("dimensions", []) if item.get("dimensions") is Array else []:
-			tall = maxf(tall, float(d) / 1000.0)
 		light = GnPaths.cache_dir("blend").path_join("%s_light.glb" % str(item.id).validate_filename())
 		DirAccess.make_dir_recursive_absolute(light.get_base_dir())
-		var r: Dictionary = await GnBlender.convert(host, {"mode": "tree", "input": file, "output": light, "triangles": 300000 if tall < 9.0 else 700000})
+		var r: Dictionary = await GnBlender.convert(host, {"mode": "tree", "input": file, "output": light, "triangles": 300000 if longest < 9.0 else 700000})
 		if str(r.get("error", "")) != "" or not FileAccess.file_exists(light):
 			print("Oriel library: %s stays as it is: %s" % [item.name, r.get("error", "")])
 			light = ""
-	var add: Dictionary = await _aside(GnAssets.add_to_user_library.bind(light if light != "" else file, cat, str(item.name), _licence_record(item), {"each": true}))
+	var add: Dictionary = await _aside(GnAssets.add_to_user_library.bind(light if light != "" else file, cat, str(item.name), _licence_record(item), {"each": true, "longest": longest}))
 	for f in cut.made + ([light] if light != "" else []):
 		DirAccess.remove_absolute(f)
 	# Its materials were made beside the program; the program itself lets them
